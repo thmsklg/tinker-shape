@@ -60,8 +60,9 @@ TinkerShape is young. These are planned and **not there yet**:
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
-**Ready to run:** download the zip from [Releases](https://github.com/thmsklg/tinker-shape/releases), unpack it, and start
-`start.cmd` (Windows) or `./start.sh` (macOS, Linux). Then open http://localhost:8080.
+**Ready to run:** download `TinkerShape.zip` from [Releases](https://github.com/thmsklg/tinker-shape/releases), unpack it, and start
+`start.cmd` (Windows) or `./start.sh` (macOS, Linux). Then open http://localhost:8080. A release marked **Pre-release** is a preview: it
+has the newest changes, but has been tried less.
 
 **From the source:**
 
@@ -125,9 +126,7 @@ elsewhere. Projects from Thinker CAD (`.tcad.json`) open too.
 
 ## Contributing
 
-[AGENTS.md](AGENTS.md) explains how the code fits together and the rules it follows, for people and for coding agents alike.
-`npm test` runs the unit tests and `npm run test:e2e` the browser tests (outside Windows, first run
-`npx playwright install chromium`).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers branches, pull requests and releases, and [AGENTS.md](AGENTS.md) how the code fits together.
 
 ## Credits and licence
 

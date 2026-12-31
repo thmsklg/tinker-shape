@@ -4,6 +4,30 @@ A CAD app that runs on the user's own computer: Tinkercad's directness (drag sha
 Onshape's foundations (exact geometry, a design that stays changeable). When the two pull apart, keep the direct way in
 front and the precise way one click behind it.
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first: branches, commits, pull requests and releases.
+The maintainer's own agents also follow `docs/github.md` in app-kit, which holds these rules for all of their repos.
+
+## Always
+
+- Work on a branch from the latest `main`, never on `main`. One topic per branch, and never combine open branches.
+- Commit, push, open or merge a pull request only when the user asks for it.
+- A pull request that changes how something looks has screenshots in its description, beside the point each one shows. Take them from
+  the running app with an example design, look at them yourself first, and upload them with `gh pr create --attach`.
+- Say what you did not check.
+
+## If you change this, also do that
+
+A change is not finished until its row is done, in the same pull request.
+
+| You changed | Also do |
+| --- | --- |
+| How something looks | Look at it in dark and light, in Basic and Advanced, and in a narrow window. Run `npm run pictures` if the README shows it. |
+| Something only TinkerShape has in its interface | Update `docs/interface.md`. |
+| The file format | Raise `VERSION` in `serializer.ts`, read the older one, and test that an old file still opens. |
+| A kind of feature | Follow the list under "Rules that keep a design changeable". |
+| What a user can do | Update "What it does today", "What comes next" and "Controls" in the README. |
+| The kit | Not here: change app-kit, then run its `update-apps.py`. |
+
 ## Commands
 
 | Command | What it does |
@@ -88,10 +112,6 @@ bottom for assemblies and drawings. Do not add buttons for what does not work ye
 - One home for each rule, conversion and limit; named constants for numbers.
 - Tests describe what the user gets, not how the code does it.
 
-## Releases
+## Files from earlier versions
 
-Raise `version` in `package.json` on main, then push a tag with the same number (`v0.2.0`). The release workflow runs all checks,
-builds, and publishes a zip that needs only Node. Agents do not commit, push or tag unless the user asks for it.
-
-Projects saved by Thinker CAD, which this app started from, still open (`document/legacy.ts`). A change to the file format needs a
-higher `VERSION` in `serializer.ts` and a step that reads the older one.
+Projects saved by Thinker CAD, which this app started from, still open (`document/legacy.ts`).

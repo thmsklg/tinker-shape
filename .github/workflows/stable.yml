@@ -1,0 +1,44 @@
+name: Make stable
+
+# Turns a preview into the stable release. Nothing is built again: people get the exact file that was tried as a preview.
+# Start it under Actions > Make stable > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version, such as 2026.1231.0. Leave it empty for the newest preview.'
+        required: false
+
+concurrency:
+  group: release
+
+permissions:
+  contents: write
+
+jobs:
+  stable:
+    name: Make a preview the stable release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Pick the preview
+        run: |
+          releases=$(gh release list --exclude-drafts --limit 100 --json tagName,isPrerelease)
+          newest() { jq -r --argjson preview "$1" '.[] | select(.isPrerelease == $preview) | .tagName' <<< "$releases" | sort -V | tail -1; }
+          stable=$(newest false) # empty before the first stable release
+          if [ -n "$VERSION" ]; then tag="v${VERSION#v}"; else tag=$(newest true); fi
+          if [ -z "$tag" ]; then echo "::error::There is no preview."; exit 1; fi
+          if [ "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" != "true" ]; then echo "::error::$tag is not a preview."; exit 1; fi
+          if [ -n "$stable" ] && [ "$(printf '%s\n' "$stable" "$tag" | sort -V | tail -1)" = "$stable" ]; then echo "::error::$tag is older than the stable release $stable."; exit 1; fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "STABLE=$stable" >> "$GITHUB_ENV"
+      - name: Make it stable
+        # The notes list everything since the last stable release, not only since the last preview.
+        run: |
+          gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$TAG" ${STABLE:+-f previous_tag_name="$STABLE"} --jq .body > notes.md
+          gh release edit "$TAG" --prerelease=false --latest --notes-file notes.md
+          echo "$TAG is the stable release now. Before, it was ${STABLE:-none}." >> "$GITHUB_STEP_SUMMARY"
