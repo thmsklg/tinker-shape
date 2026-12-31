@@ -1,39 +1,50 @@
 name: Release
 
-# Runs when a version tag is pushed, for example v0.2.0.
+# Publishes a preview (a pre-release) for every push to main, once CI has passed for it. stable.yml makes a preview stable.
+# The version is the date and a number for that day.
 on:
-  push:
-    tags: ['v*']
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# One release at a time, so two never pick the same number.
+concurrency:
+  group: release
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  check:
-    uses: ./.github/workflows/ci.yml
-
   release:
-    needs: check
+    name: Build and publish
+    # CI also runs for pull requests, and a fork can call its branch main as well.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
     env:
-      TAG: ${{ github.ref_name }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0 # with the tags, to find the next number
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Check that the tag matches package.json
-        run: test "$TAG" = "v$(node -p "require('./package.json').version")"
+      - name: Next version
+        run: |
+          released=$(git tag --points-at "$COMMIT" --list "v*")
+          if [ -n "$released" ]; then echo "This commit is already released as $released"; exit 1; fi
+          day=$(date -u +%Y.%-m%d)
+          last=$(git tag --list "v$day.*" | sed "s/^v$day\.//" | sort -n | tail -1)
+          echo "VERSION=$day.$(( ${last:--1} + 1 ))" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
       - name: Pack the app, its server and the licences
         run: |
-          mkdir -p "pack/TinkerShape/licences"
+          mkdir -p pack/TinkerShape/licences
           cp -r dist docker/server.mjs release/. LICENSE pack/TinkerShape/
           for name in $(node -p "Object.keys(require('./package.json').dependencies).join(' ')"); do
             mkdir -p "pack/TinkerShape/licences/$name"
@@ -41,8 +52,13 @@ jobs:
               -exec cp {} "pack/TinkerShape/licences/$name/" \;
           done
           chmod +x pack/TinkerShape/start.sh
-          cd pack && zip -qr "../TinkerShape-$TAG.zip" TinkerShape
-      - name: Publish
+          cd pack
+          zip -qr TinkerShape.zip TinkerShape
+          sha256sum TinkerShape.zip > TinkerShape.zip.sha256
+      - name: Publish the preview
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" "TinkerShape-$TAG.zip" --repo "$GITHUB_REPOSITORY" --title "TinkerShape $TAG" --generate-notes --verify-tag
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "v$VERSION" pack/TinkerShape.zip pack/TinkerShape.zip.sha256 \
+            --title "TinkerShape $VERSION" --prerelease --generate-notes --target "$COMMIT"
