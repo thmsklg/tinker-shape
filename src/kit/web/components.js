@@ -398,7 +398,7 @@
 
   /* Dropdown: more than four options. Replaces <select>, whose list Windows draws in its own colours.
      dropdown(button, { options: [{value, label, group?, swatch?, hint?}], value, onChange, search?, placeholder?, showHint? })
-       -> { set(value), open() }
+       -> { set(value), open(), close() }; close() before the button is taken away, its list lies outside of it
      Options with the same group are listed under that label. search: true adds a filter field (on by default
      above 10 options); it matches the label and the grey hint. showHint: true also shows the chosen option's hint
      in the button (e.g. a song's artist next to its title). Keys: arrows, Home / End, Enter, Esc; typing jumps (or filters with search). */
@@ -554,6 +554,7 @@
         paintButton()
       },
       open,
+      close: () => close(false),
     }
   }
 

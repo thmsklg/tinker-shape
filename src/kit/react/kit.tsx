@@ -53,6 +53,7 @@ export function IconButton(props: {
 
 interface Control<V> {
   set(value: V): void
+  close?(): void
 }
 
 /* Puts a control that the kit builds itself into the page. It is built anew only when `shape` changes; a new value is
@@ -64,7 +65,10 @@ function useBuilt<V>(value: V, shape: unknown, build: (host: HTMLElement) => Con
   useLayoutEffect(() => {
     const element = host.current!
     control.current = build(element)
-    return () => element.replaceChildren()
+    return () => {
+      control.current?.close?.() // an open list lies outside of the host
+      element.replaceChildren()
+    }
   }, [shapeKey])
   useLayoutEffect(() => control.current?.set(value), [value, shapeKey])
   return host
@@ -90,12 +94,12 @@ interface ChoiceProps<V> {
   label: string
   options: Option<V>[]
   value: V
-  onChange(value: V): void
+  onChange(value: NoInfer<V>): void
 }
 
 export function Segmented<V extends string | number>({ label, options, value, onChange }: ChoiceProps<V>) {
   const change = useLatest(onChange)
-  const host = useBuilt(value, options, (el) =>
+  const host = useBuilt(value, [label, options], (el) =>
     UI.segmented(add(el, 'div', label), options, value, (v) => change.current(v)),
   )
   return <span className="ui-host" ref={host} />
@@ -103,7 +107,7 @@ export function Segmented<V extends string | number>({ label, options, value, on
 
 export function Dropdown<V extends string | number>({ label, options, value, onChange }: ChoiceProps<V>) {
   const change = useLatest(onChange)
-  const host = useBuilt(value, options, (el) =>
+  const host = useBuilt(value, [label, options], (el) =>
     UI.dropdown(add(el, 'button', label), { options, value, onChange: (v) => change.current(v) }),
   )
   return <span className="ui-host" ref={host} />
@@ -140,7 +144,7 @@ export function Slider(props: {
 }) {
   const { label, value, min, max, step = 1, onChange } = props
   const change = useLatest(onChange)
-  const host = useBuilt(value, [min, max, step], (el) => {
+  const host = useBuilt(value, [label, min, max, step], (el) => {
     const range = add(el, 'input', `${label} slider`)
     Object.assign(range, { type: 'range', min, max, step, value })
     const field = add(el, 'input', label)
