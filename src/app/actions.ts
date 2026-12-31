@@ -177,10 +177,18 @@ export function copy(): void {
   if (clipboard.features.length) editor().set({ clipboard });
 }
 
+export function cut(): void {
+  const clipboard = copied();
+  if (!clipboard.features.length) return;
+  editor().set({ clipboard: { ...clipboard, wasCut: true } });
+  apply((d) => removeBodies(d, clipboard.bodyIds));
+  editor().select([]);
+}
+
 export function paste(): void {
-  const { bodyIds, features } = editor().clipboard;
+  const { bodyIds, features, wasCut } = editor().clipboard;
   if (!features.length) return;
-  insertCopies(features, bodyIds, [5, 5, 0]);
+  insertCopies(features, bodyIds, wasCut ? [0, 0, 0] : [5, 5, 0]);
   // The next copy goes beside this one.
   editor().set({ clipboard: copied() });
 }

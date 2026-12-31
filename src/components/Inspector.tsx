@@ -177,7 +177,11 @@ export function SelectionTitle() {
   if (bodies.length !== 1) return <h2>{bodies.length} shapes</h2>;
   const [body] = bodies;
   const rename = (name: string) => name.trim() && void updateBody(body.id, { name: name.trim() });
-  return <Field key={body.id} label="Name" value={body.name} onCommit={rename} />;
+  return (
+    <div className="ts-part-name">
+      <Field key={body.id} label="Name" value={body.name} onCommit={rename} />
+    </div>
+  );
 }
 
 /** The settings of whatever is selected. Where they are shown depends on the mode. */

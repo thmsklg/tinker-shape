@@ -18,10 +18,26 @@ export const PLANES: { name: string; plane: Workplane }[] = [
   { name: 'Right', plane: { origin: [0, 0, 0], normal: [1, 0, 0] } },
 ];
 
+export type ViewName =
+  | 'home' | 'fit' | 'top' | 'bottom' | 'front' | 'back' | 'right' | 'left' | 'isometric';
+
+/** What can be done to the camera from outside the 3D view. Right and up are the user's. */
+export interface ViewControls {
+  setView(name: ViewName): void;
+  /** Turns the design, in degrees. */
+  turn(right: number, up: number): void;
+  /** Moves the design, in parts of the view's height. */
+  pan(right: number, up: number): void;
+  /** Changes the distance; above 1 is further away. */
+  zoom(factor: number): void;
+}
+
 /** Copied bodies with everything they are made from. */
 export interface Clipboard {
   bodyIds: string[];
   features: Feature[];
+  /** Cut, so the first paste puts them back where they were. */
+  wasCut?: boolean;
 }
 
 export const EMPTY_CLIPBOARD: Clipboard = { bodyIds: [], features: [] };
@@ -41,6 +57,8 @@ interface EditorState {
   angleSnap: number;
   workplane: Workplane;
   clipboard: Clipboard;
+  /** The camera, while a 3D view is open. */
+  view?: ViewControls;
   /** What went wrong with features of the design, by feature id. */
   problems: Record<string, string>;
   message: string;

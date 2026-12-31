@@ -108,20 +108,26 @@ elsewhere. Projects from Thinker CAD (`.tcad.json`) open too.
 
 ## Controls
 
+Press **?** in the app for the whole list. The keys are Onshape's wherever it has the same tool.
+
 | Input | Action |
 | --- | --- |
 | Drag empty space, middle-drag, wheel | Turn, move and zoom the view |
-| Click a side of the cube | Look from that side |
-| Shift+click | Select several shapes |
+| Click a side of the cube, Shift+1 to Shift+7 | Look from that side |
+| F, Z, Shift+Z | Fit the design in the view, zoom out, zoom in |
+| Click, Shift+click | Select a shape, several shapes |
+| Click empty space, Esc | Deselect |
 | T, R | Move, rotate |
-| F, L | Mirror, align |
-| W, M | Workplane, ruler |
-| E | Round or chamfer single edges (Advanced) |
+| Shift+M, L | Mirror, align |
+| W, [ or M | Workplane, ruler |
+| Shift+F | Round or chamfer single edges (Advanced) |
 | D, H | Place on the ground, switch between solid and hole |
-| Arrow keys | Nudge; with Shift ten times as far, with Alt up and down |
-| Ctrl+C, Ctrl+V, Ctrl+D | Copy, paste, duplicate |
+| Arrow keys | Nudge; with Shift ten times as far, with Alt up and down. With nothing selected: turn the view |
+| Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Cut, copy, paste, duplicate |
+| Shift+N | Rename the selected part |
 | Ctrl+G, Ctrl+Shift+G | Group, ungroup |
-| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |
+| Ctrl+B | Show or hide the left panel |
 
 ## Contributing
 

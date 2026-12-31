@@ -58,11 +58,32 @@ body {
     'status status' auto / 236px minmax(0, 1fr);
 }
 
+/* The left panel put away (Ctrl+B) */
+.ts-no-left {
+  grid-template:
+    'top top' auto
+    'view right' minmax(0, 1fr)
+    'status status' auto / minmax(0, 1fr) 292px;
+}
+.ts-no-left.ts-advanced {
+  grid-template:
+    'top' auto
+    'view' minmax(0, 1fr)
+    'status' auto / minmax(0, 1fr);
+}
+
 /* A narrow window: the shapes above the view, the properties below it */
 .ui-medium .ts-editor {
   grid-template:
     'top' auto
     'left' auto
+    'view' minmax(0, 1fr)
+    'right' auto
+    'status' auto / minmax(0, 1fr);
+}
+.ui-medium .ts-no-left {
+  grid-template:
+    'top' auto
     'view' minmax(0, 1fr)
     'right' auto
     'status' auto / minmax(0, 1fr);
@@ -319,6 +340,29 @@ button.ts-preview {
   gap: 12px;
 }
 
+.ts-shortcuts {
+  columns: 280px 3;
+  column-gap: 32px;
+}
+.ts-shortcuts h3 {
+  margin: 0 0 4px;
+}
+.ts-shortcuts ul {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.ts-shortcuts li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+  break-inside: avoid;
+}
+.ts-shortcuts li span {
+  flex: 1;
+}
+
 /* ---- the 3D view ---- */
 
 .ts-viewport {
@@ -383,6 +427,10 @@ button.ts-preview {
   border: 1px solid var(--line);
   border-radius: var(--r-pop);
   background: var(--raised);
+}
+.ts-part-name {
+  flex: 1;
+  display: grid;
 }
 .ts-dialog header {
   padding: 8px 8px 0 var(--pad);

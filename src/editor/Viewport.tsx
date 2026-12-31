@@ -1,17 +1,23 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { withKeys } from '../app/shortcuts';
 import { IconButton } from '../kit/react/kit';
+import { useEditor } from '../state/editorStore';
 import { SceneController } from './SceneController';
 
 /** The 3D view, with `children` floating over it. */
 export function Viewport({ children }: { children?: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
   const views = useRef<HTMLDivElement>(null);
-  const controller = useRef<SceneController>(null);
+  const view = useEditor((s) => s.view);
 
   useEffect(() => {
     const scene = new SceneController(host.current!, views.current!);
-    controller.current = scene;
-    return () => scene.dispose();
+    const { set } = useEditor.getState();
+    set({ view: scene });
+    return () => {
+      scene.dispose();
+      set({ view: undefined });
+    };
   }, []);
 
   return (
@@ -20,8 +26,8 @@ export function Viewport({ children }: { children?: ReactNode }) {
       <div className="ts-views">
         <div ref={views} className="ts-cube-place" />
         <div className="ts-tools">
-          <IconButton icon="home" label="Home" onClick={() => controller.current?.setView('home')} />
-          <IconButton icon="full" label="Fit" onClick={() => controller.current?.setView('fit')} />
+          <IconButton icon="home" label="Home" onClick={() => view?.setView('home')} />
+          <IconButton icon="full" label={withKeys('Fit', 'fit')} onClick={() => view?.setView('fit')} />
         </div>
       </div>
       {children}

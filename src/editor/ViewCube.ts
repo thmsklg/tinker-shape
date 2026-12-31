@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { View } from './SceneController';
+import type { ViewName } from '../state/editorStore';
 
 type Axis3 = [number, number, number];
 
 /** Each side of the cube: which way it faces, and where right and up are for someone reading it. */
-const SIDES: { view: View; label: string; right: Axis3; up: Axis3 }[] = [
+const SIDES: { view: ViewName; label: string; right: Axis3; up: Axis3 }[] = [
   { view: 'top', label: 'Top', right: [1, 0, 0], up: [0, 1, 0] },
   { view: 'bottom', label: 'Bottom', right: [1, 0, 0], up: [0, -1, 0] },
   { view: 'front', label: 'Front', right: [1, 0, 0], up: [0, 0, 1] },
@@ -25,7 +25,7 @@ export class ViewCube {
   private cube = document.createElement('div');
   private drawn = '';
 
-  constructor(host: HTMLElement, onPick: (view: View) => void) {
+  constructor(host: HTMLElement, onPick: (view: ViewName) => void) {
     this.cube.className = 'ts-cube';
     this.cube.style.setProperty('--cube', `${SIZE_PX}px`);
     for (const { view, label, right, up } of SIDES) {

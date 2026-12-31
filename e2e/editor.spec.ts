@@ -428,7 +428,7 @@ test('picked edges stay rounded when a part of the group changes', async ({ page
   );
   const y = left!.y + left!.height / 2;
   const quarter = left!.x + (right!.x - left!.x) / 4;
-  await page.keyboard.press('e');
+  await page.keyboard.press('Shift+F');
   await page.mouse.click(quarter, y + 3);
   await expect(page.getByTestId('edge-picking')).toContainText('1 edge picked');
   await page.getByRole('button', { name: 'Round', exact: true }).click();
@@ -473,7 +473,7 @@ test('the look is chosen in the settings and kept', async ({ page }) => {
 
 test('Basic leaves out the CAD tools, and switching keeps the design', async ({ page }) => {
   await shape(page, 'Box').click();
-  const pick = page.getByRole('button', { name: 'Round edges (E)' });
+  const pick = page.getByRole('button', { name: 'Round edges (Shift+F)' });
   await expect(features(page)).toBeHidden();
   await expect(pick).toBeHidden();
   await setField(page, 'All edges', 3);
@@ -487,7 +487,7 @@ test('Basic leaves out the CAD tools, and switching keeps the design', async ({ 
   await expect(features(page)).toBeHidden();
   await expect(page.getByTestId('edge-picking')).toBeHidden();
   await expect(field(page, 'All edges')).toHaveValue('3');
-  await page.keyboard.press('e');
+  await page.keyboard.press('Shift+F');
   await expect(page.getByRole('status')).toHaveText('');
 });
 
@@ -531,4 +531,78 @@ test('the view cube shows the side that is clicked', async ({ page }) => {
   await button('Right').click();
   await expect(width).toBeHidden();
   await expect(depth).toBeVisible();
+});
+
+test('cut puts a shape back where it was, and Esc or empty space deselects', async ({ page }) => {
+  await shape(page, 'Box').click();
+  await setField(page, 'X', 33);
+  await page.keyboard.press('Control+x');
+  await expect(count(page)).toHaveText('0 objects');
+  await page.keyboard.press('Control+v');
+  await expect(count(page)).toHaveText('1 object');
+  await expect(field(page, 'X')).toHaveValue('33');
+  await page.keyboard.press('Control+v');
+  await expect(field(page, 'X')).toHaveValue('38');
+
+  await page.keyboard.press('Escape');
+  await expect(field(page, 'X')).toHaveCount(0);
+  await page.keyboard.press('Control+a');
+  await expect(inspector(page)).toContainText('2 shapes');
+  await page.getByTestId('viewport').click({ position: { x: 12, y: 12 } });
+  await expect(inspector(page)).not.toContainText('2 shapes');
+});
+
+test('the arrow keys nudge a shape, and turn the view when nothing is selected', async ({ page }) => {
+  const cube = page.locator('.ts-cube');
+  const facing = () => cube.getAttribute('style');
+  await shape(page, 'Box').click();
+  await setField(page, 'X', 0);
+  await page.keyboard.press('Shift+1');
+  await nextFrame(page);
+  const front = await facing();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(field(page, 'X')).toHaveValue('1');
+  await nextFrame(page);
+  expect(await facing()).toBe(front);
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+ArrowRight');
+  await nextFrame(page);
+  const side = await facing();
+  expect(side).not.toBe(front);
+  await page.keyboard.press('Shift+3');
+  await nextFrame(page);
+  expect(await facing()).toBe(side);
+});
+
+test('Ctrl+B puts the left panel away and brings it back, also after a reload', async ({ page }) => {
+  const panel = page.getByRole('complementary', { name: 'Shapes' });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Control+b');
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await expect(count(page)).toHaveText('0 objects');
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Shapes (Ctrl+B)' }).click();
+  await expect(panel).toBeVisible();
+});
+
+test('the list of shortcuts opens with ?, and Shift+N renames the selected part', async ({ page }) => {
+  await page.keyboard.press('?');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Keyboard shortcuts');
+  await expect(dialog).not.toContainText('Round edges');
+  await page.keyboard.press('Escape');
+
+  await shape(page, 'Box').click();
+  await advanced(page);
+  await page.keyboard.press('?');
+  await expect(dialog).toContainText('Round edges');
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('Shift+N');
+  await page.keyboard.type('Lid');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('parts')).toContainText('Lid');
 });
