@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { showShortcuts } from '../app/shortcuts';
 import { Dropdown, Segmented, StylePicker, UI } from '../kit/react/kit';
 import type { ThemeMode } from '../kit/react/ui';
 import { useLook } from '../state/lookStore';
@@ -48,14 +49,15 @@ function SettingsForm() {
 /** Every setting applies and is saved straight away, so there is nothing to confirm. */
 export async function showSettings(): Promise<void> {
   let root: ReturnType<typeof createRoot> | undefined;
-  await UI.openDialog({
+  const next = await UI.openDialog({
     title: 'Settings',
     html: '<div class="ts-settings"></div>',
-    actions: [{ label: 'Close', value: null }],
+    actions: [{ label: 'Keyboard shortcuts', value: 'shortcuts' }, { label: 'Close', value: null }],
     onOpen: (box) => {
       root = createRoot(box.querySelector('.ts-settings')!);
       root.render(<SettingsForm />);
     },
   });
   root?.unmount();
+  if (next === 'shortcuts') await showShortcuts();
 }

@@ -12,6 +12,8 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Mirror and align buttons | `editor/AxisButtons.ts` | Float around the selection, on the sides that face the camera. |
 | Feature list | `components/FeatureList.tsx` | Advanced only. The kit's sidebar rows, in the order the features were made, with the planes first and the parts below. A red triangle marks a feature that could not be applied. |
 | Feature dialog | `components/FeatureDialog.tsx` | Advanced only. Floats at the view's top left, one feature at a time. Changes apply straight away; the tick closes it. |
+| Shortcuts | `app/shortcuts.ts` | One table holds every key; tooltips and the list (**?**, or in the settings) are made from it. Keys are Onshape's where it has the same tool. |
+| Left panel | `components/StatusBar.tsx` | The button at the left of the status bar, or Ctrl+B, puts it away. The choice is kept. |
 | View cube | `editor/ViewCube.ts` | Turns with the camera. A click on a side looks from there. |
 | Shape colours | `components/Inspector.tsx` | Colours of the user's own shapes, so not tokens. |
 

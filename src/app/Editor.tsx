@@ -14,7 +14,7 @@ import { handleKey } from './shortcuts';
 
 export function Editor({ id }: { id: string }) {
   const [loaded, setLoaded] = useState(false);
-  const advanced = useLook((s) => s.advanced);
+  const { advanced, sidebar } = useLook();
   const hasSelection = useEditor((s) => s.selection.length > 0);
 
   useEffect(() => {
@@ -42,12 +42,15 @@ export function Editor({ id }: { id: string }) {
   // Nothing is shown until the design has loaded, so nothing can be edited and then overwritten.
   if (!loaded) return null;
 
+  const layout = ['ui-window ts-editor', advanced && 'ts-advanced', !sidebar && 'ts-no-left'];
   return (
-    <div className={advanced ? 'ui-window ts-editor ts-advanced' : 'ui-window ts-editor'}>
+    <div className={layout.filter(Boolean).join(' ')}>
       <Toolbar />
-      <aside className="ui-side ts-side" aria-label={advanced ? 'Features and parts' : 'Shapes'}>
-        <div className="ui-fade ts-scroll">{advanced ? <FeatureList /> : <ShapeLibrary />}</div>
-      </aside>
+      {sidebar && (
+        <aside className="ui-side ts-side" aria-label={advanced ? 'Features and parts' : 'Shapes'}>
+          <div className="ui-fade ts-scroll">{advanced ? <FeatureList /> : <ShapeLibrary />}</div>
+        </aside>
+      )}
       <Viewport>{advanced && <FeatureDialog />}</Viewport>
       {!advanced && (
         <aside className="ui-side right ts-side" data-testid="inspector" aria-label="Properties">

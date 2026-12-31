@@ -8,7 +8,7 @@ import { clean, toQuaternion, toRotation } from '../document/transform';
 import type { Body, PrimitiveKind, Vec3 } from '../document/types';
 import { UI } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
-import { GROUND, useEditor } from '../state/editorStore';
+import { GROUND, useEditor, type ViewControls, type ViewName } from '../state/editorStore';
 import { createLights, createRenderer, HOME_DIRECTION } from './appearance';
 import { AxisButtons } from './AxisButtons';
 import { BodyViews } from './BodyViews';
@@ -60,7 +60,7 @@ function topOf({ body, quaternion }: Start): number {
   return body.position[2] + reach;
 }
 
-const VIEW_DIRECTIONS = {
+const VIEW_DIRECTIONS: Record<Exclude<ViewName, 'fit'>, readonly [number, number, number]> = {
   home: HOME_DIRECTION,
   // Not quite straight down, or the camera would not know which way is up.
   top: [0, -0.001, 1],
@@ -69,12 +69,13 @@ const VIEW_DIRECTIONS = {
   back: [0, 1, 0],
   right: [1, 0, 0],
   left: [-1, 0, 0],
-} as const;
-
-export type View = keyof typeof VIEW_DIRECTIONS | 'fit';
+  isometric: [1, -1, 1],
+};
+/** As close to straight up or down as the arrow keys turn the view (radians). */
+const POLE_GAP = 0.001;
 
 /** The 3D view: the camera, and what the pointer does in it. Each kind of handle is its own class. */
-export class SceneController {
+export class SceneController implements ViewControls {
   private renderer = createRenderer();
   private canvas = this.renderer.domElement;
   private scene = new THREE.Scene();
@@ -201,7 +202,7 @@ export class SceneController {
     this.camera.updateProjectionMatrix();
   }
 
-  setView(view: View): void {
+  setView(view: ViewName): void {
     const box = this.bodies.boxAround();
     const target = new THREE.Vector3();
     if (view !== 'home' && !box.isEmpty()) box.getCenter(target);
@@ -213,6 +214,37 @@ export class SceneController {
     const distance = view === 'home' ? HOME_DISTANCE : Math.max(radius, SMALLEST_RADIUS) * 3.2;
     this.orbit.target.copy(target);
     this.camera.position.copy(target).addScaledVector(direction.normalize(), distance);
+    this.orbit.update();
+  }
+
+  turn(right: number, up: number): void {
+    const offset = this.camera.position.clone().sub(this.orbit.target);
+    const fromUp = offset.angleTo(UP);
+    // The camera goes the other way round than the design seems to.
+    const tilt = THREE.MathUtils.clamp(
+      fromUp + THREE.MathUtils.degToRad(up), POLE_GAP, Math.PI - POLE_GAP,
+    ) - fromUp;
+    offset
+      .applyAxisAngle(new THREE.Vector3().crossVectors(UP, offset).normalize(), tilt)
+      .applyAxisAngle(UP, -THREE.MathUtils.degToRad(right));
+    this.camera.position.copy(this.orbit.target).add(offset);
+    this.orbit.update();
+  }
+
+  pan(right: number, up: number): void {
+    const distance = this.camera.position.distanceTo(this.orbit.target);
+    const height = 2 * distance * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const move = new THREE.Vector3(-right, -up, 0)
+      .multiplyScalar(height)
+      .applyQuaternion(this.camera.quaternion);
+    this.camera.position.add(move);
+    this.orbit.target.add(move);
+    this.orbit.update();
+  }
+
+  zoom(factor: number): void {
+    const offset = this.camera.position.clone().sub(this.orbit.target).multiplyScalar(factor);
+    this.camera.position.copy(this.orbit.target).add(offset);
     this.orbit.update();
   }
 

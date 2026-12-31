@@ -1,7 +1,9 @@
+import { withKeys } from '../app/shortcuts';
 import { visibleBodies } from '../document/features';
-import { Dropdown } from '../kit/react/kit';
+import { Dropdown, IconButton } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { GROUND, useEditor, type Mode } from '../state/editorStore';
+import { useLook } from '../state/lookStore';
 
 const HINTS: Record<Mode, string> = {
   workplane: 'Click a face to put the workplane there, or empty space to reset it.',
@@ -24,11 +26,18 @@ const ANGLE_STEPS = steps([1, 5, 15, 45, 90], '°');
 export function StatusBar() {
   const count = useDocument((s) => visibleBodies(s.doc).length);
   const { snap, angleSnap, mode, message, problems, saveState, workplane, set } = useEditor();
+  const { advanced, sidebar } = useLook();
   // Basic has no design tree to show the red mark in, so problems are also named here.
   const [problem] = Object.values(problems);
 
   return (
     <footer className="ui-status ts-status">
+      <IconButton
+        icon="panelLeft"
+        label={withKeys(advanced ? 'Features and parts' : 'Shapes', 'sidebar')}
+        on={sidebar}
+        onClick={() => useLook.setState({ sidebar: !sidebar })}
+      />
       <span data-testid="object-count">
         {count} object{count === 1 ? '' : 's'}
       </span>

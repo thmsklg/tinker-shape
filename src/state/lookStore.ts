@@ -13,6 +13,8 @@ export interface Look {
    * never converts or loses anything.
    */
   advanced: boolean;
+  /** Whether the left panel is shown. */
+  sidebar: boolean;
 }
 
-export const useLook = create<Look>()(() => ({ theme: 'system', accent: 'green', scale: 100, advanced: false }));
+export const useLook = create<Look>()(() => ({ theme: 'system', accent: 'green', scale: 100, advanced: false, sidebar: true }));
