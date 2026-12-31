@@ -49,7 +49,7 @@ interface Kit {
   }): Promise<unknown>
   ask(title: string, text: string, okLabel: string): Promise<boolean>
   segmented<V>(host: Element, options: Option<V>[], value: V, onChange: (value: V) => void): Settable<V>
-  dropdown<V>(button: HTMLButtonElement, options: { options: Option<V>[]; value: V; onChange(value: V): void }): Settable<V>
+  dropdown<V>(button: HTMLButtonElement, options: { options: Option<V>[]; value: V; onChange(value: V): void }): Settable<V> & { close(): void }
   menu(anchor: Element | { x: number; y: number }, items: MenuItem[]): void
   section(details: HTMLDetailsElement): HTMLDetailsElement
   slider(range: HTMLInputElement, out: HTMLElement, onInput: (value: number) => void, format?: (value: number | string) => string): Settable<number>
