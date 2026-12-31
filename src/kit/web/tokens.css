@@ -1,0 +1,162 @@
+/* Colour tokens, font and sizes. Every colour in the UI comes from these tokens.
+   Theme: <html data-theme="dark|light|oled">, none = follow Windows. Accent: set by applyTheme() in components.js. */
+
+:root {
+  color-scheme: dark;
+  --bg: #1a1a1a;
+  --surface: #212121;
+  --raised: #282828;
+  --control: #2c2c2c;
+  --control-hover: #363636;
+  --line: #383838;
+  --text: #eaeaea;
+  --muted: #969696;
+  --accent: #7ebc0a;
+  --accent-text: #a6d85a; /* on the tint, passes 4.5:1 */
+  --danger: #f2706e;
+  --scrim: #000000b3;
+  --track: #ffffff1f; /* scrollbars, timelines */
+  --track-strong: #ffffff40;
+
+  /* Text, icons and tracks lying right on a picture or video (a player's time and name). A picture can be any colour, so
+     they are light in every theme, and muted is lighter than on a panel. */
+  --on-picture: #eaeaea;
+  --on-picture-muted: #d0d0d0;
+  --on-picture-track: #ffffff1f;
+  --on-picture-track-strong: #ffffff40;
+
+  /* Picture colours: only for artwork drawn from sound (a music visualiser's layered rings), from the inside out.
+     They show a picture, not the interface: never on a control, text or state. The same in both themes. */
+  --viz-1: #ffffff;
+  --viz-2: #ffe600;
+  --viz-3: #ff1f1f;
+  --viz-4: #ff19e0;
+  --viz-5: #1b3bff;
+  --viz-6: #00d9ff;
+  --viz-7: #0fcf4a;
+
+  /* derived: never set by hand */
+  /* Buttons and edges are a small step from what is behind them (--under): the page, a panel or a card. components.css
+     sets --under for each area and works these four out again there. A style changes only the amounts (styles.css). */
+  --scale: 1; /* the app's size, set by UI.scaling() */
+  --window-w: calc(100vw / var(--scale)); /* the window's size once scaled; 100vw and 100vh are too big then */
+  --window-h: calc(100vh / var(--scale));
+  --under: var(--raised);
+  --sunk: var(--bg); /* a sunken field: the page's colour, but on the page itself a step away from it, or it can't be seen */
+  --button-mix: 9%;
+  --button-hover-mix: 14%;
+  --button-edge-mix: 13%;
+  --tint: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  --tint-hover: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --accent-line: color-mix(in srgb, var(--accent) 27%, var(--surface));
+  --active: color-mix(in srgb, var(--text) 20%, var(--surface)); /* what is on or chosen: a lighter grey, never the accent */
+  --active-hover: color-mix(in srgb, var(--text) 25%, var(--surface));
+  --icon: color-mix(in srgb, var(--text) 78%, transparent); /* an icon button that is not on */
+  --accent-dim: color-mix(in srgb, var(--accent) 70%, #000); /* large accent areas: timeline fill, progress */
+  --ring: var(--muted); /* where the keyboard is: the ring round a control, the edge of a field */
+  --danger-line: color-mix(in srgb, var(--danger) 26%, var(--surface));
+  --danger-tint: color-mix(in srgb, var(--danger) 19%, var(--surface));
+  --danger-tint-hover: color-mix(in srgb, var(--danger) 25%, var(--surface));
+
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+  --h: 32px; /* height of every control; icon buttons are --h square */
+  --h-row: 28px; /* a section's label row, and the tools in it (icon buttons, a dropdown) */
+  --pad: 16px; /* inside a card */
+  --r-chip: 4px;
+  --r-ctl: 6px;
+  --r-pop: 10px;
+  --r-card: 12px;
+}
+
+/* Touch phones: 40 px controls, so fingers hit them. Desktop windows keep 32 px however narrow they get. */
+@media (max-width: 600px) and (pointer: coarse) {
+  :root {
+    --h: 40px;
+  }
+}
+
+/* OLED black: only when picked by hand. Dark itself stays grey, which is easier on the eyes. */
+:root[data-theme='oled'] {
+  --bg: #000000;
+  --surface: #0b0b0b;
+  --raised: #141414;
+  --control: #1a1a1a;
+  --control-hover: #242424;
+  --line: #242424;
+  --text: #f2f2f2;
+  --muted: #8c8c8c;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark'], [data-theme='oled']) {
+    color-scheme: light;
+    --bg: #f2f2f2;
+    --surface: #fafafa;
+    --raised: #ffffff;
+    --control: #e4e4e4;
+    --control-hover: #d8d8d8;
+    --line: #d4d4d4;
+    --text: #1f1f1f;
+    --muted: #666666;
+    --accent: #5b8700;
+    --accent-text: #456800;
+    --danger: #c62f2f;
+    --scrim: #00000066;
+    --track: #0000001f;
+    --track-strong: #00000040;
+  }
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f2f2f2;
+  --surface: #fafafa;
+  --raised: #ffffff;
+  --control: #e4e4e4;
+  --control-hover: #d8d8d8;
+  --line: #d4d4d4;
+  --text: #1f1f1f;
+  --muted: #666666;
+  --accent: #5b8700;
+  --accent-text: #456800;
+  --danger: #c62f2f;
+  --scrim: #00000066;
+  --track: #0000001f;
+  --track-strong: #00000040;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 var(--font);
+}
+.hidden {
+  display: none !important;
+}
+.spacer {
+  flex: 1;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--track);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--track-strong);
+}

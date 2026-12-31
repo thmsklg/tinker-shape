@@ -1,0 +1,155 @@
+/* Styles: how the parts look, apart from the colours (tokens.css). Link it after components.css and before the app's own css.
+   UI.applyStyle({ style, parts }) writes one attribute per part on <html>, e.g. data-ui-fields="sunk". The parts, their
+   options and the ready-made styles are listed in components.js (STYLE_PARTS, STYLES). The first option of a part is what
+   components.css draws (the Soft style), so it needs no rules here. The default style is Panels.
+
+   For the "window" part an app marks its areas; without the classes only the side panels follow:
+     .ui-window   round everything       .ui-top      top bar        .ui-status   status bar
+     .ui-side     side panel (.right)    .ui-content  the content beside it
+     .ui-line     between the parts of a page */
+
+[data-ui-corners='sharp'] {
+  --r-chip: 2px;
+  --r-ctl: 3px;
+  --r-pop: 4px;
+  --r-card: 4px;
+}
+[data-ui-corners='round'] {
+  --r-chip: 7px;
+  --r-ctl: 10px;
+  --r-pop: 14px;
+  --r-card: 18px;
+}
+
+/* Touch phones keep their 40 px controls in every size, so fingers hit them. The screen counts here, not the app's size. */
+@media not ((max-width: 600px) and (pointer: coarse)) {
+  [data-ui-size='compact'] {
+    --h: 28px;
+    --h-row: 26px;
+  }
+  [data-ui-size='roomy'] {
+    --h: 38px;
+    --h-row: 32px;
+  }
+}
+[data-ui-size='compact'] {
+  --pad: 10px;
+}
+[data-ui-size='roomy'] {
+  --pad: 20px;
+}
+
+[data-ui-buttons='outline'] {
+  --button-on: transparent;
+  --button-mix: 0%;
+  --button-hover-mix: 8%;
+  --button-edge-mix: 28%;
+  --tint: transparent;
+  --tint-hover: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  --danger-tint: transparent;
+  --danger-tint-hover: color-mix(in srgb, var(--danger) 12%, transparent);
+  --danger-line: color-mix(in srgb, var(--danger) 55%, var(--surface));
+}
+[data-ui-buttons='flat'] {
+  --button-edge-mix: 0%;
+  --button-edge-on: transparent;
+  --tint: color-mix(in srgb, var(--accent) 27%, var(--surface));
+  --tint-hover: color-mix(in srgb, var(--accent) 33%, var(--surface));
+  --accent-line: transparent;
+  --danger-tint: color-mix(in srgb, var(--danger) 24%, var(--surface));
+  --danger-tint-hover: color-mix(in srgb, var(--danger) 30%, var(--surface));
+  --danger-line: transparent;
+}
+
+/* The full accent as a fill, with text that stays readable on it in light and dark */
+[data-ui-main='solid'] button.primary {
+  background: light-dark(var(--accent-text), var(--accent));
+  border-color: transparent;
+  color: light-dark(#fff, #111);
+}
+[data-ui-main='solid'] button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, light-dark(var(--accent-text), var(--accent)) 88%, var(--text));
+}
+
+[data-ui-chosen='accent'] {
+  --active: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  --active-hover: color-mix(in srgb, var(--accent) 32%, var(--surface));
+}
+
+/* Only fields you type in: sliders, switches and colour fields are inputs too */
+[data-ui-fields='sunk'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], :focus-within) {
+  background: var(--sunk);
+  border-color: transparent;
+}
+[data-ui-fields='sunk'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-within {
+  background: var(--sunk);
+}
+[data-ui-fields='line'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
+  background: transparent;
+  border-color: transparent transparent var(--muted);
+  border-radius: 0;
+}
+[data-ui-fields='line'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-within {
+  border-bottom-color: var(--text); /* the line is already in the ring's grey */
+}
+
+[data-ui-rows='lines'] .ui-table tbody td {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+[data-ui-rows='striped'] .ui-table tbody tr:nth-child(odd):not([aria-selected='true'], :hover) td {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* Window. On phones the sidebar is a bar at the bottom, so it keeps its own look there. */
+[data-ui-window='lines'] .ui-top {
+  border-bottom: 1px solid var(--line);
+}
+[data-ui-window='lines'] .ui-status {
+  --under: var(--surface);
+  --sunk: var(--bg);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+[data-ui-window='lines'] .ui-side {
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+}
+[data-ui-window='lines'] .ui-side.right {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+[data-ui-window='panels'] .ui-window {
+  padding: 4px;
+}
+/* 4 px round each area and the window: 8 px between them, however the app nests its areas */
+[data-ui-window='panels'] :is(.ui-top, .ui-side, .ui-content, .ui-status) {
+  --under: var(--surface);
+  --sunk: var(--bg);
+  margin: 4px;
+  background: var(--surface);
+  border-radius: var(--r-card);
+}
+/* a status bar inside the page belongs to the page's panel: no gap round it, its text level with the page's */
+[data-ui-window='panels'] .ui-content .ui-status {
+  margin: 0;
+}
+/* The parts of a page share one panel here, so a thin line keeps them apart */
+[data-ui-window='panels'] .ui-line {
+  /* Across it stops --pad short of both ends, level with the text. Upright it starts level with the highest item beside
+     it: 8 px down for a menu; a page whose items start elsewhere sets --line-inset to that distance. */
+  background: linear-gradient(var(--line), var(--line)) center / max(1px, 100% - 2 * var(--pad)) max(1px, 100% - 2 * var(--line-inset, 8px)) no-repeat;
+}
+[data-ui-window='lines'] .ui-sidebar:not(:where(.ui-narrow *)) {
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  width: 49px; /* the line is extra, so the icons stay centred */
+}
+[data-ui-window='lines'] .ui-sidebar.open:not(:where(.ui-narrow *)) {
+  width: 185px;
+}
+[data-ui-window='panels'] .ui-sidebar:not(:where(.ui-narrow *)) {
+  margin: 4px;
+  border-radius: var(--r-card);
+}

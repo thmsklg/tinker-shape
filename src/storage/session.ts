@@ -1,7 +1,7 @@
 import { pruneAssets } from '../document/serializer';
-import type { Project, ShapeNode } from '../document/types';
+import type { Project } from '../document/types';
 import { useDocument } from '../state/documentStore';
-import { GROUND, useEditor } from '../state/editorStore';
+import { EMPTY_CLIPBOARD, GROUND, useEditor } from '../state/editorStore';
 import { getProject, saveProject, usesServer } from './projectDatabase';
 
 const AUTOSAVE_MS = 500;
@@ -31,9 +31,6 @@ async function write(project: Project): Promise<void> {
 /** Writes any pending change immediately. */
 export const flush = () => (timer ? save() : saving);
 
-const usesImport = (node: ShapeNode): boolean =>
-  node.kind === 'mesh' || (node.kind === 'group' && node.children.some(usesImport));
-
 /** Loads a saved workspace into the editor. Resolves to false if it does not exist. */
 export async function loadProject(id: string): Promise<boolean> {
   await flush();
@@ -42,12 +39,16 @@ export async function loadProject(id: string): Promise<boolean> {
   const editor = useEditor.getState();
   editor.set({
     selection: [],
+    pickedEdges: [],
+    problems: {},
     workplane: GROUND,
     mode: 'select',
     message: '',
     saveState: 'saved',
     // Imported mesh data belongs to its workspace, so those copies cannot be pasted elsewhere.
-    clipboard: editor.clipboard.filter((n) => !usesImport(n)),
+    clipboard: editor.clipboard.features.some((f) => f.kind === 'mesh')
+      ? EMPTY_CLIPBOARD
+      : editor.clipboard,
   });
   useDocument.getState().load(project);
   return true;

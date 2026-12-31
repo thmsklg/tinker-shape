@@ -1,0 +1,97 @@
+# TinkerShape: instructions for agents
+
+A CAD app that runs on the user's own computer: Tinkercad's directness (drag shapes, solid and hole, group) on top of
+Onshape's foundations (exact geometry, a design that stays changeable). When the two pull apart, keep the direct way in
+front and the precise way one click behind it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | The app on http://localhost:5173, saving in the browser |
+| `npx tsc --noEmit` | Type check |
+| `npm test` | Unit tests, with the real geometry kernels (a few seconds) |
+| `npm run test:e2e` | Browser tests, in Edge on Windows, in Playwright's Chromium elsewhere |
+| `npm run build` | Type check and build into `dist/` |
+| `npm run pictures` | Retakes the README's pictures, needed after a visible change |
+
+Run the type check and the unit tests after every change, and the browser tests after a change to the editor or interface.
+
+## How it fits together
+
+```
+document  →  recipe  →  worker: Evaluator  →  triangles, normals, edges  →  scene
+```
+
+| Folder | What it holds | May use |
+| --- | --- | --- |
+| `src/document/` | The design: types, features, and pure functions that change it | nothing else here |
+| `src/geometry/` | Turns recipes into shapes, in a web worker | `document` |
+| `src/geometry/exact/` | The exact kernel (OpenCascade): faces with names, booleans, edges | `document` |
+| `src/geometry/mesh.ts` | The mesh kernel (Manifold), for imported models only | `document` |
+| `src/state/` | Stores: the document with undo, the editor's selection and mode, the look | `document` |
+| `src/storage/` | Saving, in the browser or through `docker/server.mjs` | `state`, `document` |
+| `src/app/` | What the user can do (`actions.ts`, `files.ts`), shortcuts, routes | all of the above |
+| `src/editor/` | The 3D view. `SceneController` handles the pointer; every kind of handle is its own class | all of the above |
+| `src/components/` | The interface around the view | all of the above |
+| `src/kit/` | Copies of app-kit. Never edit them here | nothing |
+| `examples/` | Designs to open and try; a test checks that they still work | |
+
+## Basic and Advanced
+
+The switch in the toolbar (`advanced` in `state/lookStore.ts`) decides how much is shown, never what a design can hold.
+
+- **Basic** is the default and follows Tinkercad: shapes, holes, groups, moving, aligning, one rounding for all edges. Nothing about
+  features or sketches ever shows up here.
+- **Advanced** follows Onshape, in layout and in features: planes and features in the order they were made on the left with the
+  parts below, tools in a row across the top, a dialog for the open feature over the view, the view cube at the top right. New CAD
+  tools go here and work the way Onshape's do. The look stays app-kit's: never copy Onshape's icons, colours, texts or name.
+
+A design made in Advanced must open, look and move the same in Basic, so never fork the document, the engine or the file format by
+mode.
+
+Planned, in this order: sketches with constraints and dimensions, extrude and revolve (new, add, remove, intersect), sketching on
+faces, shell and draft, sweep and loft, patterns, rolling the feature list back and reordering it, variables, then tabs along the
+bottom for assemblies and drawings. Do not add buttons for what does not work yet.
+
+## Rules that keep a design changeable
+
+- **The document holds intent, never results.** It stores "a box this big, rounded here", not triangles. Anything that can be
+  worked out from it is worked out.
+- **The document is immutable.** Change it only through `apply()` with a function that returns a new one. Undo, autosave and the
+  caches rely on that.
+- **A feature only refers to earlier ones, by id.** Bodies taken into a group stay in the list and can still be changed.
+- **Edges are named by the two faces that meet there**, and faces by the feature that made them (`EdgeRef`). Never store an index
+  into the kernel's faces or edges: it means something else after the next change.
+- **Never guess.** When an edge cannot be found, leave the feature out and report it as a `Problem`; the body stays visible.
+- A new kind of feature needs: a type in `document/types.ts`, a step in `Evaluator`, names for the faces it makes, a row in
+  the feature list, settings in the feature dialog, and a test that changes something *before* it and checks that it still holds.
+
+## Geometry
+
+- Units are millimetres, Z is up, rotations are degrees in the order of `ROTATION_ORDER`.
+- Shapes from OpenCascade live in WebAssembly memory. Make them inside `scoped()`, which frees all but the result; a test
+  checks that nothing piles up.
+- Exact bodies become triangles only in `tessellate()` and when combined with an imported mesh. STEP export needs exact bodies.
+- The kernels are pinned: a new version of `occt-wasm` can name or order things differently. Update it on its own, with all tests.
+
+## Interface
+
+- The look comes from app-kit, a private repo the maintainer's apps share. Import controls only from `src/kit/react/kit.tsx`. If one is
+  missing, add it to app-kit first and copy it over. No Tailwind, no other icon set, no colours of the app's own.
+- `docs/interface.md` lists what TinkerShape adds to the kit, and why.
+- Plain words, British spelling. A control says what it does; a problem says what is wrong and never shows a kernel message.
+
+## Style
+
+- Comments say why, in plain words, and only where the code cannot.
+- One home for each rule, conversion and limit; named constants for numbers.
+- Tests describe what the user gets, not how the code does it.
+
+## Releases
+
+Raise `version` in `package.json` on main, then push a tag with the same number (`v0.2.0`). The release workflow runs all checks,
+builds, and publishes a zip that needs only Node. Agents do not commit, push or tag unless the user asks for it.
+
+Projects saved by Thinker CAD, which this app started from, still open (`document/legacy.ts`). A change to the file format needs a
+higher `VERSION` in `serializer.ts` and a step that reads the older one.

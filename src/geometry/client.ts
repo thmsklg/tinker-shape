@@ -1,6 +1,10 @@
-import type { MeshAsset, ShapeNode } from '../document/types';
-import type { MeshData } from './evaluate';
+import { recipeKey, type Recipe } from '../document/features';
+import type { Body, MeshAsset } from '../document/types';
+import type { BodyMesh } from './evaluate';
+import { recipeAssets } from './recipeAssets';
 import type { Requests, Response } from './protocol';
+
+type Assets = Record<string, MeshAsset>;
 
 let worker: Worker | undefined;
 let nextId = 0;
@@ -27,7 +31,7 @@ function getWorker(): Worker {
 export function call<T extends keyof Requests>(
   type: T,
   params: Requests[T]['params'],
-  assets: Record<string, MeshAsset> = {},
+  assets: Assets = {},
 ): Promise<Requests[T]['result']> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -36,50 +40,18 @@ export function call<T extends keyof Requests>(
   });
 }
 
-/** Everything that affects a node's local geometry. Placement and colour are excluded. */
-export function shapeKey(node: ShapeNode): string {
-  const own =
-    node.kind === 'cylinder'
-      ? [node.sides]
-      : node.kind === 'cone'
-        ? [node.sides, node.topRatio]
-        : node.kind === 'ring'
-          ? [node.sides, node.thickness]
-        : node.kind === 'text'
-          ? [node.text]
-          : node.kind === 'mesh'
-            ? [node.assetId]
-            : node.kind === 'group'
-              ? [
-                  node.op,
-                  node.naturalSize,
-                  node.children.map((c) => [shapeKey(c), c.position, c.rotation, c.hole]),
-                ]
-              : [];
-  const bevel = node.bevel ? [node.bevel, node.bevelSteps] : 0;
-  return JSON.stringify([node.kind, node.size, node.mirror?.map(Number), bevel, own]);
-}
-
 const CACHE_LIMIT = 500;
-const cache = new Map<string, Promise<MeshData>>();
+const cache = new Map<string, Promise<BodyMesh>>();
 
-function assetsFor(
-  node: ShapeNode,
-  assets: Record<string, MeshAsset>,
-  into: Record<string, MeshAsset> = {},
-): Record<string, MeshAsset> {
-  if (node.kind === 'mesh') into[node.assetId] = assets[node.assetId];
-  if (node.kind === 'group') for (const child of node.children) assetsFor(child, assets, into);
-  return into;
-}
-
-export function getMesh(node: ShapeNode, assets: Record<string, MeshAsset>): Promise<MeshData> {
-  const key = shapeKey(node);
+/** The triangles of a body in its own coordinates. Asking again for the same shape is free. */
+export function getMesh(recipe: Recipe, assets: Assets): Promise<BodyMesh> {
+  const key = recipeKey(recipe);
   let mesh = cache.get(key);
   if (!mesh) {
     // Imported meshes that are not watertight cannot go through the kernel; show them as-is.
-    mesh = call('mesh', { node }, assetsFor(node, assets)).catch((error) => {
-      if (node.kind === 'mesh') return scaledAsset(assets[node.assetId], node);
+    mesh = call('mesh', { recipe }, recipeAssets([recipe], assets)).catch((error) => {
+      const { body } = recipe;
+      if (body.kind === 'mesh') return scaledAsset(assets[body.assetId], body);
       cache.delete(key);
       throw error;
     });
@@ -89,7 +61,7 @@ export function getMesh(node: ShapeNode, assets: Record<string, MeshAsset>): Pro
   return mesh;
 }
 
-function scaledAsset(asset: MeshAsset, { size, mirror }: ShapeNode): MeshData {
+function scaledAsset(asset: MeshAsset, { size, mirror }: Body): BodyMesh {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   asset.positions.forEach((v, i) => {
@@ -108,5 +80,5 @@ function scaledAsset(asset: MeshAsset, { size, mirror }: ShapeNode): MeshData {
       [indices[t + 1], indices[t + 2]] = [indices[t + 2], indices[t + 1]];
     }
   }
-  return { positions, indices };
+  return { positions, indices, problems: [] };
 }

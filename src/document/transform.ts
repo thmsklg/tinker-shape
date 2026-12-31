@@ -1,5 +1,5 @@
 import { Box3, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
-import { ROTATION_ORDER, type ShapeNode, type Vec3 } from './types';
+import { ROTATION_ORDER, type Body, type Vec3 } from './types';
 
 export const toQuaternion = (rotation: Vec3): Quaternion =>
   new Quaternion().setFromEuler(
@@ -19,11 +19,11 @@ export const toRotation = (quaternion: Quaternion): Vec3 => {
   return [e.x, e.y, e.z].map((r) => clean(MathUtils.radToDeg(r))) as Vec3;
 };
 
-/** Placement only: geometry is already built at the node's size. */
-export const nodeMatrix = (node: Pick<ShapeNode, 'position' | 'rotation'>): Matrix4 =>
+/** Placement only: geometry is already built at the body's size. */
+export const bodyMatrix = (body: Pick<Body, 'position' | 'rotation'>): Matrix4 =>
   new Matrix4().compose(
-    new Vector3(...node.position),
-    toQuaternion(node.rotation),
+    new Vector3(...body.position),
+    toQuaternion(body.rotation),
     new Vector3(1, 1, 1),
   );
 

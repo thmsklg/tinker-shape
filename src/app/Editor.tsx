@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Inspector } from '../components/Inspector';
+import { FeatureDialog } from '../components/FeatureDialog';
+import { FeatureList } from '../components/FeatureList';
+import { Inspector, SelectionTitle } from '../components/Inspector';
 import { ShapeLibrary } from '../components/ShapeLibrary';
 import { StatusBar } from '../components/StatusBar';
 import { Toolbar } from '../components/Toolbar';
 import { Viewport } from '../editor/Viewport';
+import { useEditor } from '../state/editorStore';
+import { useLook } from '../state/lookStore';
 import { loadProject } from '../storage/session';
 import { showWorkspaces } from './routes';
 import { handleKey } from './shortcuts';
 
 export function Editor({ id }: { id: string }) {
   const [loaded, setLoaded] = useState(false);
+  const advanced = useLook((s) => s.advanced);
+  const hasSelection = useEditor((s) => s.selection.length > 0);
 
   useEffect(() => {
     let current = true;
@@ -37,13 +43,20 @@ export function Editor({ id }: { id: string }) {
   if (!loaded) return null;
 
   return (
-    <div className="flex h-full flex-col bg-slate-50 text-slate-800">
+    <div className={advanced ? 'ui-window ts-editor ts-advanced' : 'ui-window ts-editor'}>
       <Toolbar />
-      <div className="flex min-h-0 flex-1">
-        <ShapeLibrary />
-        <Viewport />
-        <Inspector />
-      </div>
+      <aside className="ui-side ts-side" aria-label={advanced ? 'Features and parts' : 'Shapes'}>
+        <div className="ui-fade ts-scroll">{advanced ? <FeatureList /> : <ShapeLibrary />}</div>
+      </aside>
+      <Viewport>{advanced && <FeatureDialog />}</Viewport>
+      {!advanced && (
+        <aside className="ui-side right ts-side" data-testid="inspector" aria-label="Properties">
+          <div className="ui-fade ts-scroll">
+            {hasSelection && <SelectionTitle />}
+            <Inspector />
+          </div>
+        </aside>
+      )}
       <StatusBar />
     </div>
   );

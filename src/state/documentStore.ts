@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { newId } from '../document/factory';
-import { emptyDoc, type Doc, type Project, type ShapeNode } from '../document/types';
+import { emptyDoc, type Doc, type Project } from '../document/types';
 
 const HISTORY_LIMIT = 200;
 const COALESCE_MS = 800;
@@ -89,11 +89,3 @@ export const useDocument = create<DocumentState>()((set) => ({
     })),
   rename: (name) => set({ name }),
 }));
-
-/** Replaces the top-level nodes with the given ids. */
-export const mapNodes =
-  (ids: string[], change: (node: ShapeNode) => ShapeNode) =>
-  (doc: Doc): Doc => ({
-    ...doc,
-    nodes: doc.nodes.map((n) => (ids.includes(n.id) ? change(n) : n)),
-  });

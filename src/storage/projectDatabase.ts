@@ -23,7 +23,7 @@ async function detect(): Promise<Store> {
   if (response.status >= 500) throw new Error(`the server answered ${response.status}`);
   // Other servers answer with an error page or with index.html.
   const health = await response.json().catch(() => undefined);
-  server = health?.app === 'thinker-cad';
+  server = health?.app === 'tinker-shape';
   return server ? serverStore : browserStore;
 }
 

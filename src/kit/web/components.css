@@ -1,0 +1,1421 @@
+/* Shared components - everything interactive uses these, so every app looks the same.
+
+   Button    <button>                 filled, soft 1px edge, no shadow; pressed shrinks slightly
+             .primary / .danger       accent tint / red tint, for the one main action / deleting
+             .icon                    square, for a single icon, no fill until hovered or on (needs title + aria-label)
+             .wide                    full width
+             .small                   as high as a row, 12 px text: for buttons in a status bar
+   Segmented .seg > button            one of 2-4 options; .on = chosen (built by UI.segmented())
+   Dropdown  button.dd + .dd-pop      more than 4 options (built by UI.dropdown()); never a native <select>
+   Sidebar   nav.ui-sidebar > button.side-item   main sections (built by UI.sidebar())
+   Lit       button.on               a toggle that is on (panel shown, filter active): a lighter grey, not the accent
+   Side panel .ui-side (.right)       lies on top of the window, round towards the content; the content is flat and
+             gets narrower when it opens; no lines. UI.sidebar() has this look already
+   Areas     .ui-window > .ui-top, .ui-side, .ui-content, .ui-status   mark the areas, so every style can draw them (styles.css)
+   Status    .ui-status              40 px bar under a list: counts, selection, compact controls
+   Table     .ui-table-wrap > table.ui-table   rows with columns; th > button sorts (aria-sort, .ui-sort-n),
+             tr[aria-selected=true] = picked, .ui-num right-aligned, .ui-cut shortens, .ui-opt hides on phones
+   Section   details.ui-sec          collapsible group; summary = section label; .sub = lighter variant
+   Selected  .ui-selected            light-grey outline for a selected card or tile
+   Cut-marked .ui-marked-cut         an item waiting to be moved (cut, not yet pasted): grey and faded, like Explorer
+   Progress  button.ui-progress      a button that fills from the left (--p: 0-100 %) while a background task runs
+   Slider    input[type=range]       accent track, 12 px knob; UI.slider() sets the fill and a value label
+             + input.ui-slider-val   the value in a field beside it: type it instead (UI.slider() wires it)
+   Marquee   .ui-marquee             the rectangle dragged from empty space to select the items it touches
+   Jump page .ui-jumppage > nav.ui-jump + .ui-jump-body > section.ui-sect > h3.ui-sect-title
+             a long form in titled sections with a menu beside it that scrolls to each (UI.jump() wires it)
+   Panel     UI.popover(button, el)   a dropdown holding the app's own content (the running tasks under .ui-progress)
+   Popover   .ui-vol > button + .ui-vol-pop  a slider's value above an icon button, on hover or focus
+   Wedge     input[type=range].ui-wedge (+ output)  volume as a triangle, always shown, no knob; --loud: past 100 %;
+             --heard: how loud it really plays (e.g. levelled), a see-through layer;
+             --live: a level meter (the sound right now), a faint fill with a needle at its tip
+   Chosen / on / selected = a lighter grey (--active), never the accent (nothing changes size). New kit classes get a ui- prefix.
+   Fade      .ui-fade (.ui-fade-x)    on an area that scrolls (sideways): fades out where there is more (the kit's own have it)
+   Part line .ui-line                 between the parts of a page (a menu | its page, the groups of a home page), as an element
+             between them in a flex box: upright in a row, across in a column. Only seen in Panels, where all is one grey
+   Block     .ui-panel, .ui-card      a block in the content, a card is one step lighter; buttons take their grey from it
+   Narrow    html.ui-narrow, html.ui-medium   set by the kit in a window up to 600 / 760 px wide, the app's size counted in;
+             use them (or UI.widths() for an app's own) in place of a media query, which doesn't see the size
+   Switch    input.switch[type=checkbox][role=switch]   on/off that applies straight away, no script needed
+   Checkbox  label.check > input      options inside forms
+   Field     input                    text; placeholder in muted, grey edge while focused
+   Date      input[type=date]         a field with the browser's own calendar (follows the theme)
+   Text      h3 / .label (section label), .hint (grey sentence)
+   Host      .ui-host, .ui-icon       what react/kit.tsx puts round a control or an icon; they take no part in the layout
+   Misc      kbd, .tag, #toast (UI.toast()), #modal (UI.openDialog(), UI.ask()), .form (label column + control)
+*/
+
+/* What buttons and edges sit on, see --under in tokens.css. An app's own block
+   gets .ui-panel (surface) or .ui-card (raised), so the buttons on it are right. */
+:is(.ui-top, .ui-content, .ui-status) {
+  --under: var(--bg);
+  --sunk: var(--control);
+}
+:is(.ui-side, .ui-sidebar, .ui-panel) {
+  --under: var(--surface);
+  --sunk: var(--bg);
+}
+.ui-card {
+  --under: var(--raised);
+  --sunk: var(--bg);
+}
+.ui-line {
+  flex: none;
+  align-self: stretch;
+  min-width: 1px;
+  min-height: 1px;
+}
+:root,
+[data-ui-buttons],
+:is(.ui-top, .ui-content, .ui-status, .ui-side, .ui-sidebar, .ui-panel, .ui-card) {
+  --button: color-mix(in srgb, var(--text) var(--button-mix), var(--button-on, var(--under))); /* button fill; fields use --control */
+  --button-hover: color-mix(in srgb, var(--text) var(--button-hover-mix), var(--button-on, var(--under)));
+  /* 1px edge of fields, and of buttons. It stays close to the fill: a bright line breaks up in a rounded corner and looks pixelated. */
+  --edge: color-mix(in srgb, var(--text) 13%, var(--under));
+  --button-edge: color-mix(in srgb, var(--text) var(--button-edge-mix), var(--button-edge-on, var(--under)));
+}
+
+/* Panel and card: blocks in the content. A card may sit on a panel, never the other way round. */
+.ui-panel,
+.ui-card {
+  background: var(--under);
+  border-radius: var(--r-card);
+  padding: var(--pad);
+}
+
+button,
+input {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--control);
+  border: 1px solid var(--edge);
+  border-radius: var(--r-ctl);
+  height: var(--h);
+  padding: 0 10px;
+}
+
+/* Button: flat fill with an edge close to it (a brighter one looks pixelated in the corners), no shadow */
+button {
+  background: var(--button);
+  border-color: var(--button-edge);
+  padding: 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: scale 0.14s ease-out;
+}
+/* A disabled button keeps its look under the mouse; :where() keeps these rules as weak as a plain :hover */
+button:where(:not(:disabled)):hover {
+  background: var(--button-hover);
+}
+/* Pressed: a little smaller. --pressed is how small; 1 keeps a button still. Only this rule moves a button, and nothing
+   around it can move: scale changes no layout, and ::before is exactly the button's own full size, so a click on its
+   edge still counts and the page never gets bigger. */
+button {
+  --pressed: 0.95;
+}
+button.icon {
+  --pressed: 0.9;
+}
+button:is(.dd, .wide, .side-item),
+:is(.seg, .ui-jump, .ui-pics, .ui-table th) > button {
+  --pressed: 1; /* fields, full-width buttons and entries of a list */
+}
+:where(button) {
+  position: relative;
+}
+button:active:not(:disabled) {
+  scale: var(--pressed);
+  transition-duration: 0.05s;
+}
+button:active:not(:disabled)::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% * (1 - 1 / var(--pressed)));
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* Keyboard focus: one thin grey ring on everything, the app's own parts and links included. :where() keeps it weak. */
+:where(:focus-visible),
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+button.primary {
+  background: var(--tint);
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+button.primary:where(:not(:disabled)):hover {
+  background: var(--tint-hover);
+}
+button.danger {
+  background: var(--danger-tint);
+  border-color: var(--danger-line);
+  color: var(--danger);
+  font-weight: 600;
+}
+button.danger:where(:not(:disabled)):hover {
+  background: var(--danger-tint-hover);
+}
+button.icon {
+  width: var(--h);
+  min-width: var(--h);
+  padding: 0;
+  flex: none;
+}
+/* Only an icon button that is on (.on), main or danger has a fill; the others lie flat, so what is on shows at a glance */
+button.icon:where(:not(.primary, .danger, .on)) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--icon);
+}
+button.icon:where(:not(.primary, .danger, .on, :disabled)):hover {
+  background: var(--button-hover);
+  color: var(--text);
+}
+button.wide {
+  width: 100%;
+}
+/* Busy: the icon spins while work runs (UI.busy()), and always finishes its turn */
+@keyframes hs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+button.spinning {
+  pointer-events: none;
+}
+button.spinning svg {
+  animation: hs-spin 0.5s linear infinite;
+}
+svg {
+  display: block;
+  flex: none;
+}
+
+/* Text */
+h3,
+.label {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Field */
+input {
+  width: 100%;
+}
+input::placeholder {
+  color: var(--muted);
+}
+/* a field shows the ring as its edge; :focus-within also covers the parts inside a date field */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-within {
+  outline: none;
+  border-color: var(--ring);
+}
+/* Date field: as wide as a date, the calendar icon dim until hovered */
+input[type='date'] {
+  width: auto;
+  padding-right: 6px;
+}
+input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+}
+input[type='date']::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Switch: a checkbox drawn as a switch, so it works with labels, forms and keyboard without script */
+input.switch {
+  appearance: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--muted); /* Windows 11 look: outlined when off, filled when on */
+  background: transparent;
+  position: relative;
+  transition: background 0.12s;
+}
+input.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.12s;
+}
+input.switch:hover::after {
+  background: var(--text);
+}
+input.switch:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input.switch:checked::after {
+  transform: translateX(16px);
+  background: var(--bg);
+}
+input.switch:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Segmented: a sunken track with a raised knob under the chosen option, so the choice is easy to see */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--text) 9%, var(--surface));
+  border-radius: var(--r-ctl);
+  height: var(--h);
+  flex: none;
+}
+.seg button {
+  border: 0;
+  border-radius: var(--r-chip);
+  background: transparent;
+  color: var(--muted);
+  height: 100%;
+  flex: 1;
+  padding: 0 10px;
+}
+.seg button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+/* the chosen option is marked by fill and colour only: bold text would make it wider and shift the layout */
+.seg button.on {
+  background: var(--active);
+  color: var(--text);
+  box-shadow: 0 1px 2px #00000050;
+}
+
+/* Fade: a scrolling area never cuts its content off hard; it fades out where there is more. The browser follows the
+   scrolling itself. --scrolls is 1 only while there is something to scroll. The scrollbar (10 px) stays clear. */
+@property --fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scrolls {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes ui-fade-top {
+  to {
+    --fade-top: 12px;
+  }
+}
+@keyframes ui-fade-end {
+  from {
+    --fade-end: 12px;
+  }
+}
+@keyframes ui-scrolls {
+  from,
+  to {
+    --scrolls: 1;
+  }
+}
+:is(.ui-fade, .ui-fade-x, .ui-table-wrap, .dd-list, .ui-jump-body, .ui-dialog-body, .ui-dialog-scroll) {
+  scroll-padding-block: 12px; /* what the keyboard scrolls into view stops before the fade */
+  mask:
+    linear-gradient(#000 0 0) right / 10px 100% no-repeat,
+    linear-gradient(transparent, #000 calc(var(--fade-top) * var(--scrolls)), #000 calc(100% - var(--fade-end) * var(--scrolls)), transparent) left / calc(100% - 10px) 100% no-repeat;
+  animation:
+    ui-fade-top linear both,
+    ui-fade-end linear both,
+    ui-scrolls linear;
+  animation-timeline: scroll(self);
+  animation-range:
+    0 12px,
+    calc(100% - 12px) 100%,
+    0 calc(100% + 1px);
+}
+/* the same sideways: a table wider than its room, a row of columns */
+:is(.ui-fade-x, .ui-table-wrap) {
+  scroll-padding-inline: 12px;
+  mask:
+    linear-gradient(#000 0 0) bottom / 100% 10px no-repeat,
+    linear-gradient(to right, transparent, #000 calc(var(--fade-top) * var(--scrolls)), #000 calc(100% - var(--fade-end) * var(--scrolls)), transparent) top / 100% calc(100% - 10px) no-repeat;
+  animation-timeline: scroll(self inline);
+}
+
+/* Dropdown: the button shows the choice; the list is the app's own, so hover is grey, not Windows blue */
+button.dd {
+  justify-content: space-between;
+  min-width: 160px;
+  padding: 0 8px 0 10px;
+}
+button.dd > svg:last-child {
+  color: var(--muted);
+}
+.dd-text {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dd-placeholder {
+  color: var(--muted);
+}
+.dd-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+.dd-pop {
+  position: fixed;
+  z-index: 30;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pop);
+  box-shadow: 0 8px 24px #00000040;
+  padding: 4px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.dd-search {
+  padding: 2px 2px 6px;
+}
+.dd-search input {
+  height: 28px;
+}
+.dd-list {
+  overflow-y: auto;
+}
+.dd-item {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--r-chip);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dd-item.hl {
+  background: var(--control-hover);
+}
+.dd-tick {
+  width: 16px;
+  flex: none;
+  color: var(--accent);
+}
+.dd-hint {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.dd-group {
+  padding: 8px 10px 4px 28px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.dd-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Menu (UI.menu): the dropdown's popup with actions; icons sit where the dropdown puts its tick */
+.dd-pop[role='menu'] {
+  overflow-y: auto;
+}
+.dd-pop[role='menu'] > * {
+  flex: none; /* rows keep their height and the menu scrolls */
+}
+/* Popover (UI.popover): the app's own content under a button, e.g. the list of running tasks */
+.dd-pop.ui-popover {
+  width: min(420px, calc(var(--window-w) - 16px));
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: block;
+}
+.dd-item .dd-tick svg {
+  color: var(--muted);
+}
+.dd-item.hl .dd-tick svg {
+  color: var(--text);
+}
+.dd-item .dd-text + kbd {
+  margin-left: 24px;
+}
+.dd-item.danger,
+.dd-item.danger .dd-tick svg {
+  color: var(--danger);
+}
+.dd-item.off {
+  opacity: 0.45;
+  cursor: default;
+}
+.dd-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 6px;
+}
+
+/* Side panel: the window without lines between its areas. The panel lies on top, in the surface colour, with round corners
+   on the side facing the content. The content, the top bar and the status bar are flat on the page colour. Opening the
+   panel pushes the content, which gets narrower; the panel never covers it. */
+.ui-side {
+  background: var(--surface);
+  border-radius: 0 var(--r-card) var(--r-card) 0;
+  overflow: hidden; /* its content scrolls inside it, so the corners stay round */
+  flex: none;
+}
+.ui-side.right {
+  border-radius: var(--r-card) 0 0 var(--r-card);
+}
+
+/* Sidebar (UI.sidebar): icons centred in 32 px squares, 8 px apart; .open shows the names */
+.ui-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  width: 48px; /* 32 + 2 x 8 padding */
+  background: var(--surface);
+  border-radius: 0 var(--r-card) var(--r-card) 0; /* on top of the flat content, as .ui-side */
+  transition: width 0.15s;
+  overflow: hidden;
+  flex: none;
+}
+.ui-sidebar.open {
+  width: 184px;
+}
+.ui-sidebar .spacer {
+  flex: 1;
+}
+button.side-item {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 32px;
+  height: var(--h);
+  padding: 0 7px; /* centres the 16 px icon in the 32 px square (1 px border included) */
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  flex: none;
+}
+button.side-item:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+button.side-item.on {
+  background: var(--active);
+  border-color: transparent;
+  color: var(--text);
+}
+.side-item span {
+  opacity: 0;
+  transition: opacity 0.1s;
+  white-space: nowrap;
+}
+.ui-sidebar.open .side-item span {
+  opacity: 1;
+}
+/* Phones: the sidebar becomes a fixed bottom bar, icon above a short name. The app keeps its content clear of it
+   (padding-bottom: calc(76px + env(safe-area-inset-bottom))) and may hide it while its own bottom bar is open. */
+:where(.ui-narrow) .ui-sidebar,
+:where(.ui-narrow) .ui-sidebar.open {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  width: auto;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 8px max(6px, env(safe-area-inset-bottom));
+  border-radius: 0;
+  border-top: 1px solid var(--line); /* the page scrolls under it here, so this line stays */
+  transition: none;
+}
+:where(.ui-narrow) .ui-sidebar .side-toggle,
+:where(.ui-narrow) .ui-sidebar .spacer {
+  display: none;
+}
+:where(.ui-narrow) .ui-sidebar button.side-item {
+  flex: 1 1 0;
+  width: auto;
+  height: 48px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+}
+:where(.ui-narrow) .ui-sidebar .side-item span {
+  opacity: 1;
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+/* Lit toggle: a button that is on is a lighter grey, so it shows without pulling the eye like the accent would.
+   :where() keeps it weak, so the .on of segmented options, sidebar items and swatches keeps its own look. */
+button:where(.on) {
+  background: var(--active);
+  border-color: transparent;
+  color: var(--text);
+}
+button:where(.on:not(:disabled)):hover {
+  background: var(--active-hover);
+}
+
+/* Selected card or tile: a solid light-grey outline, bright enough to read on pictures */
+.ui-selected {
+  border-color: color-mix(in srgb, var(--text) 60%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 60%, var(--surface));
+}
+
+/* Cut card or tile: marked for moving, not moved yet (Ctrl+X, until it is pasted or the cut is cancelled). Grey and
+   faded, nothing changes size; it combines with .ui-selected. (Not .ui-cut: that one shortens text in a table.) */
+.ui-marked-cut {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+/* Progress button: a background task (an import, an export) that can be hidden and reopened. The fill grows from the
+   left as --p (set by the app) goes from 0 % to 100 %; .done turns it into the accent for a finished task. */
+button.ui-progress,
+button.ui-progress:hover {
+  --p: 0%;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent) 30%, var(--button)) var(--p),
+    var(--button) 0
+  );
+}
+button.ui-progress:hover {
+  filter: brightness(1.15);
+}
+button.ui-progress.done,
+button.ui-progress.done:hover {
+  background: var(--tint);
+  border-color: var(--accent-line);
+  color: var(--accent-text);
+}
+
+/* Jump page: one long scrolling form (Settings) in titled sections, with a menu on the left. A click on the menu
+   scrolls to the section; the entry of the section in view is lit (.on, as a lit toggle). Not tabs: everything is
+   still one list. On a narrow screen the menu becomes a row above. */
+.ui-jumppage {
+  display: flex;
+  gap: 16px;
+  min-height: 0;
+}
+.ui-jump {
+  flex: none;
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: flex-start;
+}
+.ui-jump button {
+  justify-content: flex-start;
+  height: var(--h-row);
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.ui-jump button:hover {
+  background: var(--control-hover);
+  color: var(--text);
+}
+.ui-jump button.on {
+  background: var(--active);
+  border-color: transparent;
+  color: var(--text);
+}
+.ui-jump-body {
+  position: relative; /* the sections' offsets are measured from here */
+  flex: 1;
+  min-width: 0;
+  max-height: min(calc(var(--window-h) * 0.66), 580px);
+  overflow-y: auto;
+  padding: 4px 8px 0 4px; /* room for the focus ring, which a scrolling area cuts off; the margin keeps things in line */
+  margin: -4px 0 0 -4px;
+  box-sizing: border-box; /* the room UI.jump() leaves under the last section counts inside the max height */
+}
+.ui-sect {
+  margin: 0 0 24px;
+}
+.ui-sect:last-child {
+  margin-bottom: 0;
+}
+.ui-sect-title {
+  display: flex;
+  align-items: center;
+  height: var(--h-row);
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+:where(.ui-medium) .ui-jumppage {
+  flex-direction: column;
+  gap: 8px;
+}
+:where(.ui-medium) .ui-jump {
+  width: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+/* Status bar under a list (Explorer-like): counts on the left, then the selection, controls on the right */
+.ui-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 var(--pad);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ui-status .sel {
+  padding-left: 12px;
+  color: var(--text);
+}
+.ui-status-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button.small {
+  height: var(--h-row);
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* Collapsible section: the summary is the section label. Buttons inside it must not toggle it (preventDefault on
+   their click) and the label never selects text. */
+details.ui-sec > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--h-row); /* the same with or without tools in it: a column of sections keeps an even rhythm */
+  margin: 0 0 4px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+details.ui-sec > summary::-webkit-details-marker {
+  display: none;
+}
+details.ui-sec > summary::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 0 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+/* closed: only its label row, no space under it */
+details.ui-sec:not([open]) > summary {
+  margin-bottom: 0;
+}
+details.ui-sec[open] > summary::before {
+  transform: rotate(45deg);
+  margin-top: -3px;
+}
+/* tools in the label row: as high as the row, so they never make it taller; icon buttons are square */
+details.ui-sec > summary button {
+  height: var(--h-row);
+  text-transform: none;
+  letter-spacing: 0;
+}
+details.ui-sec > summary button.icon {
+  width: var(--h-row);
+  min-width: var(--h-row);
+}
+/* extra text in the label row (a folder name) shrinks and ends in an ellipsis instead of being cut to a letter */
+details.ui-sec > summary > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* a details is not a flex box: space its children here */
+details.ui-sec[open] > :not(summary) + :not(summary) {
+  margin-top: 8px;
+}
+/* lighter variant for a sub-section inside a section: normal case, a line above */
+details.ui-sec.sub {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+details.ui-sec.sub > summary {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* .ui-tight on a side panel: its sub-sections sit close, so many closed ones take little room */
+.ui-tight details.ui-sec.sub {
+  margin-top: 2px;
+  padding-top: 2px;
+}
+.ui-tight details.ui-sec > summary {
+  margin-bottom: 2px;
+}
+.ui-tight details.ui-sec:not([open]) > summary {
+  margin-bottom: 0;
+}
+.ui-tight details.ui-sec[open] > :not(summary) + :not(summary) {
+  margin-top: 6px;
+}
+
+/* Info mark: a small "i" that explains the thing beside it on hover, in place of a sentence that would take room
+   all the time. <span class="ui-info" tabindex="0" role="img" aria-label="…" title="…"></span> */
+.ui-info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--muted);
+  font: italic 700 11px/1 Georgia, serif;
+  cursor: help;
+  user-select: none;
+}
+.ui-info::before {
+  content: 'i';
+}
+.ui-info:hover,
+.ui-info:focus-visible {
+  color: var(--text);
+}
+
+/* Slider: a range input in the accent. --fill is set by UI.slider(): the part left of the knob is accent-dim */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  --fill: 50%;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent-dim) var(--fill), var(--line) var(--fill));
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+}
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent-dim);
+}
+input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+}
+/* the value beside a slider, in a field: dragging is rough, typing is exact */
+input.ui-slider-val {
+  flex: none;
+  width: 72px;
+  padding: 0 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Marquee: dragged from empty space in a list of tiles; everything it touches is selected. Thin accent edge, a
+   light accent wash, so the tiles under it stay visible. The app places it (absolute, in its scrolling box). */
+.ui-marquee {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 40%, transparent); /* see-through, unlike --accent-line */
+  opacity: 0.6;
+  border-radius: 2px;
+}
+input[type='range']:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Value popover: a slider's value shown above an icon button on hover or keyboard focus */
+.ui-vol {
+  position: relative;
+  display: inline-flex;
+}
+.ui-vol-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 180px;
+  padding: 8px 10px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pop);
+  box-shadow: 0 8px 24px #00000040;
+  z-index: 30;
+}
+/* an invisible strip over the 6 px gap, so moving the mouse up from the button keeps the popover open */
+.ui-vol-pop::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 8px;
+}
+/* .end: the button sits at the right edge of its container, so the popover aligns right instead of centring */
+.ui-vol.end .ui-vol-pop {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.ui-vol:hover .ui-vol-pop,
+.ui-vol:focus-within .ui-vol-pop {
+  display: flex;
+}
+/* Wedge: volume as a triangle that grows to the right, always in view (no hover popover over the timeline).
+   No knob: a click or drag anywhere on it sets the value. UI.slider() sets --fill; the app sets --loud (where full
+   volume ends, default 100 %) when it goes past 100 %: that part fills in the danger colour. --heard (default none):
+   how loud it really plays when that differs from the setting (the sound is levelled), a see-through layer over it.
+   --live (default none): a level meter, the app moves it with the sound (a faint fill and a 2 px needle at its tip). */
+input[type='range'].ui-wedge {
+  width: 72px;
+  height: 20px;
+  flex: none;
+  --loud: 100%;
+  --heard: 0%;
+  --live: 0%;
+}
+input[type='range'].ui-wedge::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 0;
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--text) 18%, transparent) calc(var(--live) - 2px),
+      var(--text) 0 var(--live),
+      transparent 0
+    ),
+    linear-gradient(to right, color-mix(in srgb, var(--text) 40%, transparent) var(--heard), transparent 0),
+    linear-gradient(
+    to right,
+    var(--accent-dim) min(var(--fill), var(--loud)),
+    var(--danger) 0 var(--fill),
+    var(--track-strong) 0
+  );
+}
+input[type='range'].ui-wedge::-webkit-slider-thumb {
+  width: 2px;
+  height: 16px;
+  margin-top: 0;
+  border-radius: 0;
+  background: var(--text);
+}
+input[type='range'].ui-wedge::-moz-range-track {
+  height: 16px;
+  border-radius: 0;
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--text) 18%, transparent) calc(var(--live) - 2px),
+      var(--text) 0 var(--live),
+      transparent 0
+    ),
+    linear-gradient(to right, color-mix(in srgb, var(--text) 40%, transparent) var(--heard), transparent 0),
+    linear-gradient(
+    to right,
+    var(--accent-dim) min(var(--fill), var(--loud)),
+    var(--danger) 0 var(--fill),
+    var(--track-strong) 0
+  );
+}
+input[type='range'].ui-wedge::-moz-range-progress {
+  background: none;
+}
+input[type='range'].ui-wedge::-moz-range-thumb {
+  width: 2px;
+  height: 16px;
+  border-radius: 0;
+  background: var(--text);
+}
+/* the percent right after the wedge (left-aligned: a short value doesn't leave a gap before it) */
+.ui-wedge + output,
+.ui-vol-pop output {
+  min-width: 4.5ch;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+kbd {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+  padding: 0 5px;
+  color: var(--muted);
+  line-height: 16px;
+}
+.tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: var(--r-chip);
+  color: color-mix(in srgb, var(--text) 82%, var(--surface));
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  border: 1px solid transparent; /* the fill alone shows it: see --edge */
+}
+.tag.plain {
+  color: var(--muted);
+}
+/* a tag that does something (button.tag, e.g. open a group): the tag's size, not a control's */
+button.tag {
+  height: 18px;
+  min-height: 0;
+  line-height: 16px;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.tag:hover {
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+#toast {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--raised); /* the window's own colours, so it follows dark and light; coloured text stays readable */
+  color: var(--text);
+  border: 1px solid var(--edge);
+  padding: 6px 15px;
+  z-index: 40;
+  border-radius: var(--r-ctl);
+  font-weight: 600;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+/* React puts the kit's own controls and icons in these; the parent lays out what is inside, as if they were not there */
+.ui-host,
+.ui-icon {
+  display: contents;
+}
+
+/* Dialog */
+#modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--scrim);
+  z-index: 20;
+}
+#modal > div {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pop);
+  box-shadow: 0 12px 32px #00000040;
+  padding: 18px 20px;
+  min-width: min(340px, calc(var(--window-w) - 32px));
+  max-width: min(680px, calc(var(--window-w) - 32px));
+  max-height: calc(var(--window-h) - 48px);
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* between the title and the buttons: it scrolls when the dialog is taller than the window, they stay in view */
+#modal .ui-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px; /* room for the focus ring, as in .ui-jump-body */
+  margin: -4px;
+}
+/* a dialog for a list or a grid to pick from: a set width and height, so it stays still while the content comes in
+   or changes with what is picked; the list inside scrolls (.ui-dialog-scroll), title and buttons stay in view */
+#modal > div.ui-wide {
+  width: 760px;
+  max-width: calc(var(--window-w) - 32px);
+  height: min(860px, calc(var(--window-h) - 48px));
+}
+#modal .ui-dialog-scroll {
+  overflow: auto;
+  padding: 4px; /* room for the focus ring, as in .ui-jump-body */
+  margin: -4px;
+  min-height: 120px;
+  flex: 1 1 auto;
+}
+#modal .actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+/* short labels (OK, Move) get the same width as Cancel */
+#modal .actions button {
+  min-width: 76px;
+}
+#modal .err {
+  color: var(--danger);
+}
+#modal .err:empty {
+  display: none;
+}
+
+/* Form: one label column, so every row lines up */
+.form {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr); /* fields get narrower, they never stick out */
+  gap: 12px;
+  align-items: center;
+  width: 600px;
+  max-width: 100%;
+}
+.form > label {
+  color: var(--muted);
+}
+.form .note {
+  grid-column: 2;
+  margin-top: -4px;
+}
+/* narrow (phone, small dialog): label above its control */
+:where(.ui-narrow) .form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px 12px;
+}
+:where(.ui-narrow) .form > label:not(:first-child) {
+  margin-top: 8px;
+}
+:where(.ui-narrow) .form .note {
+  grid-column: 1;
+  margin-top: 0;
+}
+
+/* Colour choice (Settings) */
+.swatches {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+button.swatch {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--c);
+  border: 0;
+}
+/* custom colour: a swatch that holds a hidden colour input, with a pen */
+label.swatch.custom {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  position: relative;
+  background: var(--c, conic-gradient(#e5484d, #f2b33d, #6db25a, #3dbbae, #4aa3e8, #a78bfa, #e5484d));
+}
+label.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+label.swatch.custom.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+button.swatch.on {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+button.swatch:focus-visible,
+label.swatch.custom:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Table: rows with columns, for lists people sort, filter and pick from (a song library, a file list).
+   Click a column name to sort by it, again to reverse; Shift+click adds it as the next sort key.
+   A checkbox in the first column picks a row; picked rows get the tint, so nothing moves. */
+.ui-table-wrap {
+  overflow-x: auto;
+}
+.ui-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.ui-table th,
+.ui-table td {
+  height: var(--h);
+  padding: 0 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ui-table th {
+  border-bottom: 1px solid var(--line); /* the only line: it stays when rows scroll under it */
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ui-table th > button {
+  height: auto;
+  padding: 0;
+  gap: 4px;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.ui-table th > button:hover,
+.ui-table th[aria-sort] > button {
+  color: var(--text);
+  background: none;
+}
+.ui-table .ui-sort-n {
+  font-size: 10px;
+  color: var(--accent-text);
+}
+.ui-table tbody tr {
+  cursor: pointer;
+}
+/* No lines between rows; a hovered or picked row is a rounded bar. Picked rows next to each other join into one. */
+.ui-table tbody td:first-child {
+  border-radius: var(--r-ctl) 0 0 var(--r-ctl);
+}
+.ui-table tbody td:last-child {
+  border-radius: 0 var(--r-ctl) var(--r-ctl) 0;
+}
+.ui-table tbody tr[aria-selected='true'] + tr[aria-selected='true'] td {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.ui-table tbody tr[aria-selected='true']:has(+ tr[aria-selected='true']) td {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.ui-table tbody tr:hover td {
+  background: var(--control);
+}
+.ui-table tbody tr[aria-selected='true'] td {
+  background: var(--active);
+}
+.ui-table tbody tr[aria-selected='true']:hover td {
+  background: var(--active-hover);
+}
+.ui-table .ui-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ui-table th.ui-num > button {
+  flex-direction: row-reverse;
+}
+.ui-table .ui-cut {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-table .ui-pick {
+  width: 16px;
+  padding-right: 0;
+}
+.ui-table .ui-pick input {
+  display: block;
+}
+.ui-table td.ui-muted {
+  color: var(--muted);
+}
+/* a small picture in a row (a cover, a thumbnail) */
+.ui-table .ui-art {
+  width: 44px;
+  padding-right: 0;
+}
+.ui-art > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-ctl);
+  background: var(--control);
+  object-fit: cover;
+  color: var(--muted);
+}
+
+/* Pictures to pick one of (covers, thumbnails): square tiles with up to two lines under each. The picked one gets
+   a light-grey ring; nothing changes size. */
+.ui-pics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+}
+.ui-pics > button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  height: auto;
+  min-width: 0;
+  padding: 6px;
+  text-align: left;
+}
+.ui-pics img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--r-chip);
+  background: var(--surface);
+}
+.ui-pics span,
+.ui-pics small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 16px;
+}
+.ui-pics small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.ui-pics > button[aria-pressed='true'] {
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--text) 60%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 60%, var(--surface));
+}
+:where(.ui-narrow) .ui-table .ui-opt {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.spinning svg {
+    animation-duration: 2s;
+  }
+  button,
+  input.switch,
+  input.switch::after,
+  #toast {
+    transition: none;
+  }
+}

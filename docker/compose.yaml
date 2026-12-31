@@ -1,9 +1,9 @@
 services:
-  thinker-cad:
+  tinker-shape:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: thinker-cad
+    image: tinker-shape
     ports:
       # Only reachable from this computer. There is no login, so think twice before changing this.
       - '127.0.0.1:8080:8080'
@@ -13,4 +13,4 @@ services:
 
 volumes:
   data:
-    name: thinker-cad-data
+    name: tinker-shape-data

@@ -1,11 +1,12 @@
 import type { Vec3 } from '../document/types';
 import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
+import { useLook } from '../state/lookStore';
 import * as actions from './actions';
 
 export function handleKey(event: KeyboardEvent): void {
   const target = event.target as HTMLElement;
-  if (target.closest('input, select, textarea, dialog')) return;
+  if (target.closest('input, textarea, #modal')) return;
 
   const editor = useEditor.getState();
   const key = event.key.toLowerCase();
@@ -26,15 +27,16 @@ export function handleKey(event: KeyboardEvent): void {
   const plain: Record<string, () => void> = {
     delete: actions.deleteSelection,
     backspace: actions.deleteSelection,
-    escape: () => (editor.mode === 'select' ? editor.select([]) : editor.set({ mode: 'select' })),
+    escape: () => (editor.mode === 'select' ? editor.select([]) : editor.set({ mode: 'select', pickedEdges: [] })),
     t: () => editor.set({ tool: 'translate', mode: 'select' }),
     r: () => editor.set({ tool: 'rotate', mode: 'select' }),
     d: () => void actions.placeOnGround(),
-    f: () => editor.set({ mode: editor.mode === 'mirror' ? 'select' : 'mirror' }),
-    l: () => editor.set({ mode: editor.mode === 'align' ? 'select' : 'align' }),
-    w: () => editor.set({ mode: 'workplane' }),
-    m: () => editor.set({ mode: 'ruler' }),
-    h: () => actions.updateSelection({ hole: !actions.selectedNodes().every((n) => n.hole) }),
+    f: () => editor.switchMode('mirror'),
+    l: () => editor.switchMode('align'),
+    ...(useLook.getState().advanced && { e: () => editor.switchMode('edges') }),
+    w: () => editor.switchMode('workplane'),
+    m: () => editor.switchMode('ruler'),
+    h: () => actions.updateSelection({ hole: !actions.selectedBodies().every((b) => b.hole) }),
     arrowleft: nudge([-step, 0, 0]),
     arrowright: nudge([step, 0, 0]),
     arrowup: event.altKey ? nudge([0, 0, step]) : nudge([0, step, 0]),

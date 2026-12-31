@@ -1,0 +1,483 @@
+/* TinkerShape's own layout. Colours, sizes and controls come from the kit (src/kit/web); this only arranges them,
+   and draws what no other app has: the handles in the 3D view. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 var(--font);
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ---- the window ---- */
+
+.ts-editor,
+.ts-home-page {
+  box-sizing: border-box;
+  height: var(--window-h);
+  display: grid;
+}
+.ts-editor {
+  grid-template:
+    'top top top' auto
+    'left view right' minmax(0, 1fr)
+    'status status status' auto / 236px minmax(0, 1fr) 292px;
+}
+.ts-home-page {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.ts-editor > .ts-top {
+  grid-area: top;
+}
+.ts-editor > .ts-side {
+  grid-area: left;
+}
+.ts-editor > .ts-side.right {
+  grid-area: right;
+}
+.ts-editor > .ts-viewport {
+  grid-area: view;
+}
+.ts-editor > .ts-status {
+  grid-area: status;
+}
+
+/* Advanced has no panel on the right: a feature's settings float over the view */
+.ts-advanced {
+  grid-template:
+    'top top' auto
+    'left view' minmax(0, 1fr)
+    'status status' auto / 236px minmax(0, 1fr);
+}
+
+/* A narrow window: the shapes above the view, the properties below it */
+.ui-medium .ts-editor {
+  grid-template:
+    'top' auto
+    'left' auto
+    'view' minmax(0, 1fr)
+    'right' auto
+    'status' auto / minmax(0, 1fr);
+}
+.ui-medium .ts-editor > .ts-side {
+  max-height: 24vh;
+  overflow-y: auto;
+}
+
+.ts-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px;
+}
+.ts-tools {
+  display: flex;
+  gap: 4px;
+}
+/* Advanced: the modelling tools, in a row of their own below the name */
+.ts-tool-row {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.ts-spring {
+  flex: 1;
+}
+button.ts-home {
+  padding: 0 8px;
+  background: none;
+  border-color: transparent;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ts-home img {
+  width: 20px;
+  height: 20px;
+}
+.ts-name {
+  width: 150px;
+}
+
+.ts-side {
+  display: flex;
+  min-height: 0;
+}
+.ts-scroll,
+.ts-page {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--pad);
+}
+.ts-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ts-scroll p {
+  margin: 0;
+}
+.ts-side details > :not(summary) + :not(summary) {
+  margin-top: 8px;
+}
+.ts-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ts-problem {
+  color: var(--danger);
+  font-size: 12px;
+}
+.ts-problem::first-letter {
+  text-transform: uppercase;
+}
+
+/* ---- left: shapes, or features and parts ---- */
+
+.ts-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ts-shapes button {
+  height: 64px;
+  padding: 0;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.ts-shapes svg {
+  width: 24px;
+  height: 24px;
+}
+.ts-list {
+  margin: 0 -8px; /* entries sit 8 px from the panel's edge */
+}
+.ts-part {
+  width: 12px;
+  height: 12px;
+  margin: 0 2px;
+  border-radius: 50%;
+  flex: none;
+}
+.ts-feature svg {
+  flex: none;
+}
+.ts-feature b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-weight: inherit;
+}
+.ts-feature em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ts-feature em.ts-problem {
+  color: var(--danger);
+  display: flex;
+}
+.ts-list .hint {
+  padding: 0 8px;
+}
+
+/* ---- right: properties ---- */
+
+.ts-fields {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.ts-fields label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ts-fields input,
+.ts-slider input {
+  font-variant-numeric: tabular-nums;
+}
+.ts-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-slider > span:not(.ui-host) {
+  flex: none;
+  width: 44px;
+  color: var(--muted);
+}
+.ts-slider input[type='range'] {
+  min-width: 0;
+}
+.ts-colours {
+  flex-wrap: wrap;
+}
+.ts-align-row {
+  display: grid;
+  grid-template-columns: 16px repeat(3, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.ts-align-row button {
+  padding: 0;
+}
+
+/* ---- status bar ---- */
+
+.ts-message {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.ts-status button.dd {
+  min-width: 92px;
+  height: var(--h-row);
+}
+
+/* ---- all designs ---- */
+
+.ts-home-page .ui-content {
+  display: flex;
+  min-height: 0;
+}
+.ts-heading {
+  margin-bottom: 16px;
+}
+.ts-heading h1 {
+  margin: 0;
+  font: 600 20px/1.3 var(--font-display);
+}
+.ts-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.ts-card {
+  padding: 12px;
+}
+.ts-card .ts-row {
+  gap: 0;
+}
+button.ts-preview {
+  --pressed: 1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.ts-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ts-about {
+  flex: 1;
+  min-width: 0;
+}
+.ts-about > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ts-about h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ts-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---- the 3D view ---- */
+
+.ts-viewport {
+  position: relative;
+  overflow: hidden;
+}
+.ts-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ts-canvas canvas {
+  display: block;
+  touch-action: none;
+}
+.ts-views {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ts-cube-place {
+  width: 100px; /* the cube's widest diagonal */
+  height: 100px;
+  display: grid;
+  place-items: center;
+}
+.ts-cube {
+  position: relative;
+  width: var(--cube);
+  height: var(--cube);
+  transform-style: preserve-3d;
+}
+.ts-cube button {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--raised);
+  font-size: 12px;
+  backface-visibility: hidden;
+}
+.ts-cube button:hover {
+  background: var(--control-hover);
+}
+
+/* The settings of a feature, at the view's top left like the list that opened it */
+.ts-dialog {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 292px;
+  max-height: calc(100% - 24px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pop);
+  background: var(--raised);
+}
+.ts-dialog header {
+  padding: 8px 8px 0 var(--pad);
+}
+.ts-dialog h2,
+.ts-side h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Everything that floats over the scene is centred on its point */
+.ts-canvas > :is(.ts-knob, .ts-dimension, .ts-measure, .ts-value, .ts-mirror, .ts-align) {
+  position: absolute;
+  translate: -50% -50%;
+}
+.ts-knob,
+button.ts-align {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--text);
+}
+.ts-knob {
+  cursor: pointer;
+  touch-action: none;
+}
+.ts-knob.height {
+  cursor: ns-resize;
+}
+button.ts-align {
+  width: 18px;
+  height: 18px;
+}
+.ts-knob:hover,
+button.ts-align:hover {
+  background: var(--accent);
+}
+/* the area that can be hit is larger than the dot */
+.ts-knob::after,
+button.ts-align::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+button.ts-mirror {
+  width: 32px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+}
+button.ts-mirror:hover {
+  background: var(--accent);
+}
+button.ts-dimension {
+  --pressed: 1;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-chip);
+  background: var(--raised);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+.ts-canvas > .ts-measure {
+  translate: -50% -100%;
+  padding: 4px 8px;
+  border-radius: var(--r-ctl);
+  background: var(--raised);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  pointer-events: none;
+}
+.ts-value {
+  z-index: 1;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pop);
+  background: var(--raised);
+}
+.ts-value label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-value input {
+  width: 72px;
+}

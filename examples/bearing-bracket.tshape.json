@@ -1,0 +1,139 @@
+{
+  "format": "tinker-shape",
+  "version": 1,
+  "name": "Bearing bracket",
+  "features": [
+    {
+      "id": "plate",
+      "name": "Plate",
+      "color": "#2e8fe0",
+      "hole": false,
+      "position": [0, 0, -12],
+      "rotation": [0, 0, 0],
+      "size": [90, 56, 10],
+      "kind": "box"
+    },
+    {
+      "id": "plate-corners",
+      "kind": "edges",
+      "name": "Rounded edges",
+      "target": "plate",
+      "style": "round",
+      "amount": 12,
+      "edges": [
+        {
+          "faces": ["plate/front", "plate/left"]
+        },
+        {
+          "faces": ["plate/front", "plate/right"]
+        },
+        {
+          "faces": ["plate/back", "plate/left"]
+        },
+        {
+          "faces": ["plate/back", "plate/right"]
+        }
+      ]
+    },
+    {
+      "id": "boss",
+      "name": "Boss",
+      "color": "#2e8fe0",
+      "hole": false,
+      "position": [0, 0, 0],
+      "rotation": [0, 0, 0],
+      "size": [40, 40, 34],
+      "kind": "cylinder"
+    },
+    {
+      "id": "rib",
+      "name": "Rib",
+      "color": "#2e8fe0",
+      "hole": false,
+      "position": [0, 0, -6],
+      "rotation": [0, 0, 0],
+      "size": [78, 8, 22],
+      "kind": "box"
+    },
+    {
+      "id": "bore",
+      "name": "Bore",
+      "color": "#f28c28",
+      "hole": true,
+      "position": [0, 0, 3],
+      "rotation": [0, 0, 0],
+      "size": [24, 24, 60],
+      "kind": "cylinder"
+    },
+    {
+      "id": "screw-1",
+      "name": "Screw hole",
+      "color": "#f28c28",
+      "hole": true,
+      "position": [-35, -18, -12],
+      "rotation": [0, 0, 0],
+      "size": [7, 7, 30],
+      "kind": "cylinder"
+    },
+    {
+      "id": "screw-2",
+      "name": "Screw hole",
+      "color": "#f28c28",
+      "hole": true,
+      "position": [35, -18, -12],
+      "rotation": [0, 0, 0],
+      "size": [7, 7, 30],
+      "kind": "cylinder"
+    },
+    {
+      "id": "screw-3",
+      "name": "Screw hole",
+      "color": "#f28c28",
+      "hole": true,
+      "position": [-35, 18, -12],
+      "rotation": [0, 0, 0],
+      "size": [7, 7, 30],
+      "kind": "cylinder"
+    },
+    {
+      "id": "screw-4",
+      "name": "Screw hole",
+      "color": "#f28c28",
+      "hole": true,
+      "position": [35, 18, -12],
+      "rotation": [0, 0, 0],
+      "size": [7, 7, 30],
+      "kind": "cylinder"
+    },
+    {
+      "id": "bracket",
+      "name": "Bracket",
+      "color": "#2e8fe0",
+      "hole": false,
+      "position": [0, 0, 17],
+      "rotation": [0, 0, 0],
+      "size": [90, 56, 34],
+      "kind": "group",
+      "op": "group",
+      "naturalSize": [90, 56, 34],
+      "inputs": ["plate", "boss", "rib", "bore", "screw-1", "screw-2", "screw-3", "screw-4"]
+    },
+    {
+      "id": "boss-rims",
+      "kind": "edges",
+      "name": "Chamfered edges",
+      "target": "bracket",
+      "style": "flat",
+      "amount": 1.5,
+      "edges": [
+        {
+          "faces": ["boss/side", "boss/top"]
+        },
+        {
+          "faces": ["bore/side", "boss/top"]
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}

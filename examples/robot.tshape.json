@@ -1,0 +1,205 @@
+{
+  "format": "tinker-shape",
+  "version": 1,
+  "name": "Robot",
+  "features": [
+    {
+      "id": "foot-left",
+      "name": "Left foot",
+      "color": "#2b3036",
+      "hole": false,
+      "position": [-11, -2, 5],
+      "rotation": [0, 0, 0],
+      "size": [16, 24, 10],
+      "kind": "box"
+    },
+    {
+      "id": "foot-left-edges",
+      "kind": "edges",
+      "name": "Rounded edges",
+      "target": "foot-left",
+      "style": "round",
+      "amount": 3,
+      "edges": "all"
+    },
+    {
+      "id": "foot-right",
+      "name": "Right foot",
+      "color": "#2b3036",
+      "hole": false,
+      "position": [11, -2, 5],
+      "rotation": [0, 0, 0],
+      "size": [16, 24, 10],
+      "kind": "box"
+    },
+    {
+      "id": "foot-right-edges",
+      "kind": "edges",
+      "name": "Rounded edges",
+      "target": "foot-right",
+      "style": "round",
+      "amount": 3,
+      "edges": "all"
+    },
+    {
+      "id": "leg-left",
+      "name": "Left leg",
+      "color": "#9aa4b2",
+      "hole": false,
+      "position": [-11, 0, 15],
+      "rotation": [0, 0, 0],
+      "size": [9, 9, 12],
+      "kind": "cylinder"
+    },
+    {
+      "id": "leg-right",
+      "name": "Right leg",
+      "color": "#9aa4b2",
+      "hole": false,
+      "position": [11, 0, 15],
+      "rotation": [0, 0, 0],
+      "size": [9, 9, 12],
+      "kind": "cylinder"
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "color": "#2e8fe0",
+      "hole": false,
+      "position": [0, 0, 37],
+      "rotation": [0, 0, 0],
+      "size": [42, 26, 34],
+      "kind": "box"
+    },
+    {
+      "id": "body-edges",
+      "kind": "edges",
+      "name": "Rounded edges",
+      "target": "body",
+      "style": "round",
+      "amount": 5,
+      "edges": "all"
+    },
+    {
+      "id": "badge",
+      "name": "Badge",
+      "color": "#f5d90a",
+      "hole": false,
+      "position": [0, -13.5, 38],
+      "rotation": [90, 0, 0],
+      "size": [24, 8, 2],
+      "kind": "text",
+      "text": "TS"
+    },
+    {
+      "id": "arm-left",
+      "name": "Left arm",
+      "color": "#9aa4b2",
+      "hole": false,
+      "position": [-26, 0, 38],
+      "rotation": [0, 20, 0],
+      "size": [9, 9, 28],
+      "kind": "cylinder"
+    },
+    {
+      "id": "arm-right",
+      "name": "Right arm",
+      "color": "#9aa4b2",
+      "hole": false,
+      "position": [26, 0, 38],
+      "rotation": [0, -20, 0],
+      "size": [9, 9, 28],
+      "kind": "cylinder"
+    },
+    {
+      "id": "hand-left",
+      "name": "Left hand",
+      "color": "#e5484d",
+      "hole": false,
+      "position": [-31, 0, 24],
+      "rotation": [0, 0, 0],
+      "size": [13, 13, 13],
+      "kind": "sphere"
+    },
+    {
+      "id": "hand-right",
+      "name": "Right hand",
+      "color": "#e5484d",
+      "hole": false,
+      "position": [31, 0, 24],
+      "rotation": [0, 0, 0],
+      "size": [13, 13, 13],
+      "kind": "sphere"
+    },
+    {
+      "id": "neck",
+      "name": "Neck",
+      "color": "#9aa4b2",
+      "hole": false,
+      "position": [0, 0, 56],
+      "rotation": [0, 0, 0],
+      "size": [14, 14, 6],
+      "kind": "cylinder"
+    },
+    {
+      "id": "head",
+      "name": "Head",
+      "color": "#30a46c",
+      "hole": false,
+      "position": [0, 0, 70],
+      "rotation": [0, 0, 0],
+      "size": [34, 26, 24],
+      "kind": "box"
+    },
+    {
+      "id": "head-edges",
+      "kind": "edges",
+      "name": "Rounded edges",
+      "target": "head",
+      "style": "round",
+      "amount": 6,
+      "edges": "all"
+    },
+    {
+      "id": "eye-left",
+      "name": "Left eye",
+      "color": "#f5d90a",
+      "hole": false,
+      "position": [-8, -12, 72],
+      "rotation": [0, 0, 0],
+      "size": [9, 9, 9],
+      "kind": "sphere"
+    },
+    {
+      "id": "eye-right",
+      "name": "Right eye",
+      "color": "#f5d90a",
+      "hole": false,
+      "position": [8, -12, 72],
+      "rotation": [0, 0, 0],
+      "size": [9, 9, 9],
+      "kind": "sphere"
+    },
+    {
+      "id": "antenna",
+      "name": "Antenna",
+      "color": "#9aa4b2",
+      "hole": false,
+      "position": [0, 0, 87],
+      "rotation": [0, 0, 0],
+      "size": [3, 3, 12],
+      "kind": "cylinder"
+    },
+    {
+      "id": "antenna-tip",
+      "name": "Antenna tip",
+      "color": "#e5484d",
+      "hole": false,
+      "position": [0, 0, 95],
+      "rotation": [0, 0, 0],
+      "size": [8, 8, 8],
+      "kind": "sphere"
+    }
+  ],
+  "assets": {}
+}

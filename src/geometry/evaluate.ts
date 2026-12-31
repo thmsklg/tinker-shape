@@ -1,214 +1,426 @@
-import type { Manifold, ManifoldToplevel } from 'manifold-3d';
+import type { ManifoldToplevel } from 'manifold-3d';
+import type { OcctKernel, ShapeHandle } from 'occt-wasm';
 import type { Font } from 'opentype.js';
-import { Vector3 } from 'three';
+import { maxEdgeAmount } from '../document/edges';
+import { recipeKey, type Recipe } from '../document/features';
+import type { GroupLayout } from '../document/operations';
+import { bodyMatrix } from '../document/transform';
+import type {
+  Body, EdgeFeature, EdgeRef, GroupOp, MeshAsset, Vec3,
+} from '../document/types';
+import { edgeRefs, findEdges, realEdges, sharpEdges } from './exact/edges';
+import { primitive } from './exact/primitives';
 import {
-  DEFAULT_BEVEL_STEPS, hasFreeformEdges, maxBevel, maxBevelSteps,
-} from '../document/bevel';
-import { nodeMatrix } from '../document/transform';
-import type { GroupOp, MeshAsset, ShapeNode, Vec3 } from '../document/types';
-import { bevelledBox, bevelledRevolve, roundEdges } from './primitives/bevelled';
-import { textContours } from './primitives/text';
+  changeEdges, cut, flip, fuse, intersect, isEmpty, place, stretch, type ExactSolid,
+} from './exact/solid';
+import {
+  cutMeshes, fuseMeshes, importedMesh, intersectMeshes, meshData, meshToManifold, placeMesh,
+  roundMesh, scaleMesh, type MeshSolid,
+} from './mesh';
 
-export interface Kernel {
-  wasm: ManifoldToplevel;
+export interface Kernels {
+  occt: OcctKernel;
+  manifold: ManifoldToplevel;
   font: Font;
-  assets: Record<string, MeshAsset>;
 }
 
-export interface MeshData {
-  positions: Float32Array;
-  indices: Uint32Array;
+type Assets = Record<string, MeshAsset>;
+
+/** What a solid is made of: exact surfaces wherever possible, triangles if an import is involved. */
+type Solid = ExactSolid | MeshSolid;
+
+/** A feature that could not be applied. The body is shown without it. */
+export interface Problem {
+  featureId: string;
+  message: string;
 }
 
-/** Tracks WASM objects so they can all be freed after an evaluation. */
-export type Track = <T extends { delete(): void }>(object: T) => T;
+interface Built {
+  solid: Solid;
+  problems: Problem[];
+}
 
-export function withScope<R>(run: (track: Track) => R): R {
-  const objects: { delete(): void }[] = [];
-  try {
-    return run((object) => {
-      objects.push(object);
-      return object;
+/** An edge as a line on screen. Only one that can be rounded has a `ref`. */
+export interface EdgeLine {
+  /** x, y, z of both ends of every piece. */
+  points: Float32Array;
+  ref?: EdgeRef;
+}
+
+export interface BodyMesh extends MeshAsset {
+  problems: Problem[];
+  /** Only for exact solids; triangle meshes have neither true normals nor known edges. */
+  exact?: { normals: Float32Array; edges: EdgeLine[] };
+}
+
+export interface Bounds {
+  min: number[];
+  max: number[];
+}
+
+export interface NamedRecipe {
+  recipe: Recipe;
+  name: string;
+  color: string;
+}
+
+/** Curves are drawn at most this far from their true shape (mm), and never coarser than the angle. */
+const PRECISION = { linearDeflection: 0.02, angularDeflection: 0.2 };
+
+const CACHE_LIMIT = 300;
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Builds bodies from their recipes. Each step is kept, so a change rebuilds only what follows it. */
+export class Evaluator {
+  private cache = new Map<string, Built>();
+
+  constructor(
+    private kernels: Kernels,
+    private cacheLimit = CACHE_LIMIT,
+  ) {}
+
+  mesh(recipe: Recipe, assets: Assets): BodyMesh {
+    return this.request(() => {
+      const { solid, problems } = this.body(recipe, assets);
+      if (solid.kind === 'mesh') return { ...meshData(solid), problems };
+      return { ...this.tessellate(solid, recipe.body.mirror), problems };
     });
-  } finally {
-    for (const object of objects) object.delete();
   }
-}
 
-export function meshToManifold(wasm: ManifoldToplevel, asset: MeshAsset): Manifold {
-  const mesh = new wasm.Mesh({
-    numProp: 3,
-    vertProperties: new Float32Array(asset.positions),
-    triVerts: new Uint32Array(asset.indices),
-  });
-  mesh.merge();
-  return new wasm.Manifold(mesh);
-}
-
-/**
- * Builds a shape with any size and then stretches it to exactly `size`, centred. The stretch is
- * measured on `reference`, so trimming a shape's tips does not inflate the rest of it.
- */
-function fit(shape: Manifold, size: Vec3, track: Track, reference = shape): Manifold {
-  const { min, max } = reference.boundingBox();
-  const centred = track(
-    shape.translate([-(min[0] + max[0]) / 2, -(min[1] + max[1]) / 2, -(min[2] + max[2]) / 2]),
-  );
-  const factor = size.map((s, i) => (max[i] - min[i] > 0 ? s / (max[i] - min[i]) : 1)) as Vec3;
-  return track(centred.scale(factor));
-}
-
-function textShape(kernel: Kernel, text: string, track: Track): Manifold {
-  const { CrossSection, Manifold } = kernel.wasm;
-  const glyphs = textContours(kernel.font, text).map((contours) =>
-    track(CrossSection.nonZero(contours)),
-  );
-  if (glyphs.length === 0) return track(Manifold.cube([1, 1, 1], true));
-  return track(track(CrossSection.union(glyphs)).extrude(1));
-}
-
-/** Combines already-placed children. Returns an empty manifold if nothing is left. */
-export function combine(
-  kernel: Kernel,
-  op: GroupOp,
-  children: ShapeNode[],
-  track: Track,
-): Manifold {
-  const { Manifold } = kernel.wasm;
-  const placed = children.map((child) =>
-    track(evaluate(kernel, child, track).transform(nodeMatrix(child).elements as never)),
-  );
-  const union = (list: Manifold[]) =>
-    list.length ? track(Manifold.union(list)) : track(new Manifold(emptyMesh(kernel.wasm)));
-
-  if (op === 'intersect') return track(Manifold.intersection(placed));
-  if (op === 'subtract') return track(placed[0].subtract(union(placed.slice(1))));
-  if (op === 'union') return union(placed);
-
-  const solids = placed.filter((_, i) => !children[i].hole);
-  const holes = placed.filter((_, i) => children[i].hole);
-  // A group made only of holes is itself a hole, shaped like their union.
-  if (solids.length === 0) return union(holes);
-  return holes.length ? track(union(solids).subtract(union(holes))) : union(solids);
-}
-
-const emptyMesh = (wasm: ManifoldToplevel) =>
-  new wasm.Mesh({ numProp: 3, vertProperties: new Float32Array(), triVerts: new Uint32Array() });
-
-/** The shape in its own coordinates: centred on the origin, without position or rotation. */
-export function evaluate(kernel: Kernel, node: ShapeNode, track: Track): Manifold {
-  let shape = unmirrored(kernel, node, track);
-  const { bevel, steps } = bevelOf(node);
-  if (bevel > 0 && hasFreeformEdges(node)) {
-    shape = roundEdges(kernel.wasm, shape, bevel, steps, track);
+  /** Where a group of `inputs` would sit and how big it would be, or null if nothing is left. */
+  layout(op: GroupOp, inputs: Recipe[], assets: Assets): GroupLayout | null {
+    return this.request(() => {
+      const { solid } = this.combined(op, inputs, assets);
+      const { min, max } = this.boundsOf(solid);
+      if (min.some((v, i) => v >= max[i])) return null;
+      return {
+        center: min.map((v, i) => (v + max[i]) / 2) as Vec3,
+        size: min.map((v, i) => max[i] - v) as Vec3,
+      };
+    });
   }
-  if (!node.mirror?.some(Boolean)) return shape;
-  return track(shape.scale(node.mirror.map((flip) => (flip ? -1 : 1)) as Vec3));
-}
 
-/** The bevel as it can actually be applied, whatever is stored. */
-function bevelOf(node: ShapeNode): { bevel: number; steps: number } {
-  return {
-    bevel: Math.min(node.bevel ?? 0, maxBevel(node)),
-    steps: Math.min(node.bevelSteps ?? DEFAULT_BEVEL_STEPS, maxBevelSteps(node)),
-  };
-}
-
-/** Cylinders, cones and rings: built round at the node's width, then stretched to its depth. */
-function revolved(
-  kernel: Kernel,
-  node: Extract<ShapeNode, { kind: 'cylinder' | 'cone' | 'ring' }>,
-  { bevel, steps }: { bevel: number; steps: number },
-  track: Track,
-): Manifold {
-  const [width, depth, height] = node.size;
-  const outer = width / 2;
-  const low = -height / 2;
-  const high = height / 2;
-  let outline: [number, number][];
-  if (node.kind === 'ring') {
-    const inner = outer - Math.min(node.thickness, Math.min(width, depth) / 2 - 0.01);
-    outline = [[inner, low], [outer, low], [outer, high], [inner, high]];
-  } else {
-    const top = outer * (node.kind === 'cone' ? node.topRatio : 1);
-    outline = [[-outer, low], [outer, low], [top, high], [-top, high]];
+  /** The box around a body where it stands. True to its surfaces, which triangles only approach. */
+  bounds(recipe: Recipe, assets: Assets): Bounds {
+    return this.request(() => {
+      const { solid } = this.body(recipe, assets);
+      const matrix = bodyMatrix(recipe.body);
+      if (solid.kind === 'mesh') {
+        const placed = placeMesh(solid, matrix);
+        try {
+          return this.boundsOf(placed);
+        } finally {
+          placed.manifold.delete();
+        }
+      }
+      const { occt } = this.kernels;
+      const from = occt.checkpoint();
+      try {
+        return this.boundsOf(place(occt, solid, matrix));
+      } finally {
+        occt.releaseSince(from);
+      }
+    });
   }
-  return bevelledRevolve(kernel.wasm, outline, bevel, steps, node.sides, track);
-}
 
-function unmirrored(kernel: Kernel, node: ShapeNode, track: Track): Manifold {
-  const { Manifold } = kernel.wasm;
-  switch (node.kind) {
-    case 'box': {
-      const { bevel, steps } = bevelOf(node);
-      return bevel > 0
-        ? bevelledBox(kernel.wasm, node.size, bevel, steps, track)
-        : track(Manifold.cube(node.size, true));
-    }
-    case 'sphere':
-      return fit(track(Manifold.sphere(1, 64)), node.size, track);
-    case 'cylinder':
-    case 'cone':
-    case 'ring':
-    {
-      const bevel = bevelOf(node);
-      const sharp = revolved(kernel, node, { bevel: 0, steps: 1 }, track);
-      const shape = bevel.bevel > 0 ? revolved(kernel, node, bevel, track) : sharp;
-      return fit(shape, node.size, track, sharp);
-    }
-    case 'text':
-      return fit(textShape(kernel, node.text, track), node.size, track);
-    case 'mesh':
-      return fit(track(meshToManifold(kernel.wasm, kernel.assets[node.assetId])), node.size, track);
-    case 'group': {
-      const result = combine(kernel, node.op, node.children, track);
-      const factor = node.size.map((s, i) => s / node.naturalSize[i]) as Vec3;
-      return track(result.scale(factor));
+  volume(recipe: Recipe, assets: Assets = {}): number {
+    return this.request(() => {
+      const { solid } = this.body(recipe, assets);
+      return solid.kind === 'mesh'
+        ? solid.manifold.volume()
+        : this.kernels.occt.getVolume(solid.shape);
+    });
+  }
+
+  isWatertight(asset: MeshAsset): boolean {
+    try {
+      meshToManifold(this.kernels.manifold, asset).delete();
+      return true;
+    } catch {
+      return false;
     }
   }
-}
 
-export function toMeshData(shape: Manifold): MeshData {
-  const mesh = shape.getMesh();
-  const count = mesh.vertProperties.length / mesh.numProp;
-  const positions = new Float32Array(count * 3);
-  for (let v = 0; v < count; v++) {
-    for (let a = 0; a < 3; a++) positions[v * 3 + a] = mesh.vertProperties[v * mesh.numProp + a];
+  /** A STEP file with every body in its place. */
+  step(bodies: NamedRecipe[], assets: Assets): string {
+    const { occt } = this.kernels;
+    return this.request(() => {
+      const file = occt.createXCAFDocument();
+      try {
+        for (const { recipe, name, color } of bodies) {
+          const { solid } = this.body(recipe, assets);
+          if (solid.kind === 'mesh') {
+            throw new Error(`"${name}" contains an imported mesh, which STEP cannot hold`);
+          }
+          const { shape } = place(occt, solid, bodyMatrix(recipe.body));
+          const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
+          file.addShape(shape, { name, color: rgb as Vec3 });
+        }
+        return file.exportSTEP();
+      } finally {
+        file.close();
+      }
+    });
   }
-  return { positions, indices: new Uint32Array(mesh.triVerts) };
-}
 
-export const buildMesh = (kernel: Kernel, node: ShapeNode): MeshData =>
-  withScope((track) => toMeshData(evaluate(kernel, node, track)));
+  // ---- memory -------------------------------------------------------------
 
-export interface GroupLayout {
-  center: Vec3;
-  size: Vec3;
-}
+  /** Frees everything `run` made in the exact kernel, except the shape it returns. */
+  private scoped<T>(run: () => T): T {
+    const { occt } = this.kernels;
+    const from = occt.checkpoint();
+    let kept: unknown;
+    try {
+      const result = run();
+      kept = (result as Partial<ExactSolid>).shape;
+      return result;
+    } finally {
+      const to = occt.checkpoint();
+      for (let id = from; id < to; id++) if (id !== kept) occt.release(id as ShapeHandle);
+    }
+  }
 
-/** Where a new group of `children` sits and how big it is, or null if the result is empty. */
-export function measureGroup(
-  kernel: Kernel,
-  op: GroupOp,
-  children: ShapeNode[],
-): GroupLayout | null {
-  return withScope((track) => {
-    const result = combine(kernel, op, children, track);
-    if (result.isEmpty()) return null;
-    const { min, max } = result.boundingBox();
-    const lo = new Vector3(...min);
-    const hi = new Vector3(...max);
+  /** Runs one request, then drops the results that have not been used for longest. */
+  private request<T>(run: () => T): T {
+    try {
+      return run();
+    } finally {
+      for (const [key, { solid }] of this.cache) {
+        if (this.cache.size <= this.cacheLimit) break;
+        this.cache.delete(key);
+        // An unchanged solid can be the result of more than one step.
+        if ([...this.cache.values()].some((other) => other.solid === solid)) continue;
+        if (solid.kind === 'mesh') solid.manifold.delete();
+        else this.kernels.occt.release(solid.shape);
+      }
+    }
+  }
+
+  private cached(key: string, run: () => Built): Built {
+    const built = this.cache.get(key) ?? run();
+    // Moved to the end, which is what makes the first entries the oldest.
+    this.cache.delete(key);
+    this.cache.set(key, built);
+    return built;
+  }
+
+  // ---- building -----------------------------------------------------------
+
+  /** A body in its own coordinates: centred on the origin, without position or rotation. */
+  private body(recipe: Recipe, assets: Assets): Built {
+    const { mirror, ...body } = recipe.body;
+    if (!mirror?.some(Boolean)) return this.unmirrored({ ...recipe, body }, assets);
+    return this.cached(recipeKey(recipe), () => {
+      const { solid, problems } = this.unmirrored({ ...recipe, body }, assets);
+      return { solid: this.mirrored(solid, mirror), problems };
+    });
+  }
+
+  private unmirrored(recipe: Recipe, assets: Assets): Built {
+    return this.cached(recipeKey(recipe), () => {
+      const feature = recipe.edges.at(-1);
+      if (!feature) return this.unrounded(recipe, assets);
+      const before = this.unmirrored({ ...recipe, edges: recipe.edges.slice(0, -1) }, assets);
+      try {
+        return { ...before, solid: this.withEdges(before.solid, feature, recipe.body) };
+      } catch (error) {
+        const problem = { featureId: feature.id, message: messageOf(error) };
+        return { ...before, problems: [...before.problems, problem] };
+      }
+    });
+  }
+
+  private unrounded({ body, inputs }: Recipe, assets: Assets): Built {
+    const { occt, manifold, font } = this.kernels;
+    if (body.kind === 'mesh') {
+      return { solid: importedMesh(manifold, assets[body.assetId], body.size), problems: [] };
+    }
+    if (body.kind !== 'group') {
+      return { solid: this.scoped(() => primitive(occt, font, body)), problems: [] };
+    }
+    const { solid, problems } = this.combined(body.op, inputs, assets);
+    const factor = body.size.map((s, i) => s / body.naturalSize[i]) as Vec3;
+    if (factor.every((f) => f === 1)) return { solid, problems };
     return {
-      center: lo.clone().add(hi).multiplyScalar(0.5).toArray(),
-      size: hi.sub(lo).toArray(),
+      solid:
+        solid.kind === 'mesh'
+          ? scaleMesh(solid, factor)
+          : this.scoped(() => stretch(occt, solid, factor)),
+      problems,
     };
-  });
+  }
+
+  private combined(op: GroupOp, inputs: Recipe[], assets: Assets): Built {
+    const key = [op, ...inputs.flatMap((r) => [
+      recipeKey(r), r.body.position, r.body.rotation, r.body.hole,
+    ])];
+    return this.cached(JSON.stringify(key), () => {
+      const built = inputs.map((input) => this.body(input, assets));
+      const solids = built.map((b) => b.solid);
+      const matrices = inputs.map((r) => bodyMatrix(r.body));
+      const holes = inputs.map((r) => r.body.hole);
+      return {
+        solid: solids.every((s) => s.kind === 'exact')
+          ? this.combineExact(op, solids, matrices, holes)
+          : this.combineMeshes(op, solids, matrices, holes),
+        problems: built.flatMap((b) => b.problems),
+      };
+    });
+  }
+
+  private combineExact(
+    op: GroupOp,
+    solids: ExactSolid[],
+    matrices: ReturnType<typeof bodyMatrix>[],
+    holes: boolean[],
+  ): ExactSolid {
+    const { occt } = this.kernels;
+    return this.scoped(() => {
+      const placed = solids.map((solid, i) => place(occt, solid, matrices[i]));
+      return combine(op, placed, holes, {
+        fuse: (list) => fuse(occt, list),
+        cut: (solid, tools) => cut(occt, solid, tools),
+        intersect: (list) => intersect(occt, list),
+      });
+    });
+  }
+
+  private combineMeshes(
+    op: GroupOp,
+    solids: Solid[],
+    matrices: ReturnType<typeof bodyMatrix>[],
+    holes: boolean[],
+  ): MeshSolid {
+    const { manifold } = this.kernels;
+    const placed = solids.map((solid, i) => {
+      const mesh = this.asMesh(solid);
+      const result = placeMesh(mesh, matrices[i]);
+      if (mesh !== solid) mesh.manifold.delete();
+      return result;
+    });
+    const steps: MeshSolid[] = [];
+    const step = (solid: MeshSolid) => {
+      steps.push(solid);
+      return solid;
+    };
+    let result: MeshSolid | undefined;
+    try {
+      result = combine(op, placed, holes, {
+        fuse: (list) => (list.length > 1 ? step(fuseMeshes(manifold, list)) : list[0]),
+        cut: (solid, tools) => (tools.length ? step(cutMeshes(manifold, solid, tools)) : solid),
+        intersect: (list) => step(intersectMeshes(manifold, list)),
+      });
+      return result;
+    } finally {
+      for (const solid of [...placed, ...steps]) if (solid !== result) solid.manifold.delete();
+    }
+  }
+
+  private withEdges(solid: Solid, feature: EdgeFeature, body: Body): Solid {
+    const { occt, manifold } = this.kernels;
+    const { edges, style, id } = feature;
+    const room = maxEdgeAmount(body);
+    const amount = edges === 'all' ? Math.min(feature.amount, room) : feature.amount;
+    if (solid.kind === 'mesh') {
+      if (edges !== 'all') throw new Error('single edges of an imported mesh cannot be rounded');
+      return roundMesh(manifold, solid, amount, style);
+    }
+    return this.scoped(() => {
+      const found = edges === 'all' ? sharpEdges(occt, solid) : findEdges(occt, solid, edges);
+      const selected = new Set(found.map((e) => e.index));
+      try {
+        const result = changeEdges(occt, solid, selected, {
+          feature: id,
+          amount,
+          flat: style === 'flat',
+        });
+        if (occt.isValid(result.shape)) return result;
+      } catch {
+        // Reported below in words that help; the kernel's own message names internals.
+      }
+      throw new Error(`there is no room for ${amount} mm on these edges`);
+    });
+  }
+
+  private mirrored(solid: Solid, mirror: NonNullable<Body['mirror']>): Solid {
+    if (solid.kind === 'mesh') {
+      return scaleMesh(solid, mirror.map((flipped) => (flipped ? -1 : 1)) as Vec3);
+    }
+    return this.scoped(() =>
+      [0, 1, 2].reduce((s, axis) => (mirror[axis] ? flip(this.kernels.occt, s, axis) : s), solid),
+    );
+  }
+
+  // ---- results ------------------------------------------------------------
+
+  private boundsOf(solid: Solid): Bounds {
+    const { occt } = this.kernels;
+    if (solid.kind === 'mesh') {
+      return solid.manifold.isEmpty() ? { min: [0], max: [0] } : solid.manifold.boundingBox();
+    }
+    if (isEmpty(occt, solid)) return { min: [0], max: [0] };
+    const box = occt.getBoundingBox(solid.shape);
+    return { min: [box.xmin, box.ymin, box.zmin], max: [box.xmax, box.ymax, box.zmax] };
+  }
+
+  private asMesh(solid: Solid): MeshSolid {
+    if (solid.kind === 'mesh') return solid;
+    const { positions, indices } = this.kernels.occt.meshShape(solid.shape, PRECISION);
+    return { kind: 'mesh', manifold: meshToManifold(this.kernels.manifold, { positions, indices }) };
+  }
+
+  private tessellate(solid: ExactSolid, mirror: Body['mirror']): Omit<BodyMesh, 'problems'> {
+    const { occt } = this.kernels;
+    const from = occt.checkpoint();
+    try {
+      const { positions, normals, indices } = occt.meshShape(solid.shape, PRECISION);
+      return { positions, indices, exact: { normals, edges: this.edgeLines(solid, mirror) } };
+    } finally {
+      occt.releaseSince(from);
+    }
+  }
+
+  private edgeLines(solid: ExactSolid, mirror: Body['mirror']): EdgeLine[] {
+    const { occt } = this.kernels;
+    const lines = occt.wireframe(solid.shape, { source: 'triangulation' });
+    const sharp = sharpEdges(occt, solid);
+    // Edge features apply before mirroring, so places are given as they were then.
+    const refs = edgeRefs(occt, solid, sharp).map((ref) => ({
+      ...ref,
+      ...(ref.at && { at: ref.at.map((v, i) => (mirror?.[i] ? 1 - v : v)) as Vec3 }),
+    }));
+    const refOf = new Map(sharp.map((edge, i) => [edge.index, refs[i]]));
+    const real = new Set(realEdges(occt, solid).map((edge) => edge.index));
+
+    return Array.from(lines.edgeGroupsIndexed).flatMap((index, group) => {
+      if (!real.has(index)) return [];
+      // Both are counted in numbers, three to a point.
+      const [start, length] = lines.edgeGroups.slice(group * 3, group * 3 + 2);
+      const line = lines.points.subarray(start, start + length);
+      const points = new Float32Array(Math.max(length - 3, 0) * 2);
+      for (let i = 0; i < length - 3; i += 3) points.set(line.subarray(i, i + 6), i * 2);
+      return [{ points, ref: refOf.get(index) }];
+    });
+  }
 }
 
-/** Width of `text` relative to its height, used to size new text shapes. */
-export function textAspect(kernel: Kernel, text: string): number {
-  return withScope((track) => {
-    const { min, max } = textShape(kernel, text, track).boundingBox();
-    return (max[0] - min[0]) / (max[1] - min[1] || 1);
-  });
+/** What each kind of group does, whichever kernel does the work. */
+function combine<S>(
+  op: GroupOp,
+  solids: S[],
+  holes: boolean[],
+  { fuse, cut, intersect }: {
+    fuse(solids: S[]): S;
+    cut(solid: S, tools: S[]): S;
+    intersect(solids: S[]): S;
+  },
+): S {
+  if (op === 'intersect') return intersect(solids);
+  if (op === 'subtract') return cut(solids[0], solids.slice(1));
+  if (op === 'union') return fuse(solids);
+  const solid = solids.filter((_, i) => !holes[i]);
+  const hole = solids.filter((_, i) => holes[i]);
+  // A group made only of holes is itself a hole, shaped like their union.
+  return solid.length ? cut(fuse(solid), hole) : fuse(hole);
 }

@@ -1,4 +1,4 @@
-import type { PrimitiveKind, ShapeNode, Vec3 } from './types';
+import type { Body, EdgeFeature, EdgeRef, EdgeStyle, PrimitiveKind, Vec3 } from './types';
 
 // Not crypto.randomUUID: browsers withhold it on plain http, as when opening the app over a LAN.
 export const newId = (): string =>
@@ -16,7 +16,7 @@ export const PRIMITIVES: Record<PrimitiveKind, { label: string; color: string; s
   text: { label: 'Text', color: '#30a46c', size: [40, 10, 4] },
 };
 
-export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]): ShapeNode {
+export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]): Body {
   const { label, color, size } = PRIMITIVES[kind];
   const base = {
     id: newId(),
@@ -28,15 +28,25 @@ export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]
     size: [...size] as Vec3,
   };
   switch (kind) {
-    case 'cylinder':
-      return { ...base, kind, sides: 64 };
     case 'cone':
-      return { ...base, kind, sides: 64, topRatio: 0 };
+      return { ...base, kind, topRatio: 0 };
     case 'ring':
-      return { ...base, kind, sides: 64, thickness: 3 };
+      return { ...base, kind, thickness: 3 };
     case 'text':
       return { ...base, kind, text: 'TEXT' };
     default:
       return { ...base, kind };
   }
 }
+
+export const EDGE_STYLES: Record<EdgeStyle, string> = {
+  round: 'Rounded edges',
+  flat: 'Chamfered edges',
+};
+
+export const createEdgeFeature = (
+  target: string,
+  edges: 'all' | EdgeRef[],
+  amount: number,
+  style: EdgeStyle = 'round',
+): EdgeFeature => ({ id: newId(), kind: 'edges', name: EDGE_STYLES[style], target, style, amount, edges });

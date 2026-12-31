@@ -1,27 +1,24 @@
-import { emptyDoc, type Doc, type MeshAsset, type ShapeNode } from './types';
+import { isBody } from './features';
+import { isLegacy, migrateLegacy } from './legacy';
+import { emptyDoc, type Doc, type MeshAsset } from './types';
 
-const FORMAT = 'thinker-cad';
+const FORMAT = 'tinker-shape';
 const VERSION = 1;
 
-/** Drops mesh data that no shape refers to any more. */
-export function pruneAssets(doc: Doc): Doc {
-  const assets: Record<string, MeshAsset> = {};
-  const visit = (node: ShapeNode) => {
-    if (node.kind === 'mesh') assets[node.assetId] = doc.assets[node.assetId];
-    if (node.kind === 'group') node.children.forEach(visit);
-  };
-  doc.nodes.forEach(visit);
-  return { nodes: doc.nodes, assets };
+/** Drops mesh data that no feature refers to any more. */
+export function pruneAssets({ features, assets }: Doc): Doc {
+  const used = features.flatMap((f) => (isBody(f) && f.kind === 'mesh' ? [f.assetId] : []));
+  return { features, assets: Object.fromEntries(used.map((id) => [id, assets[id]])) };
 }
 
 export function serialize(name: string, doc: Doc, extra: object = {}): string {
-  const { nodes, assets } = pruneAssets(doc);
+  const { features, assets } = pruneAssets(doc);
   return JSON.stringify({
     format: FORMAT,
     version: VERSION,
     ...extra,
     name,
-    nodes,
+    features,
     assets: Object.fromEntries(
       Object.entries(assets).map(([id, a]) => [
         id,
@@ -33,19 +30,25 @@ export function serialize(name: string, doc: Doc, extra: object = {}): string {
 
 export function deserialize(text: string): { name: string; doc: Doc } {
   const data = JSON.parse(text);
-  if (data?.format !== FORMAT || !Array.isArray(data.nodes)) {
-    throw new Error('Not a Thinker CAD project file');
+  const legacy = isLegacy(data);
+  if (!legacy) {
+    if (data?.format !== FORMAT || !Array.isArray(data.features)) {
+      throw new Error('Not a TinkerShape project file');
+    }
+    if (data.version > VERSION) throw new Error('This project was saved by a newer version');
   }
-  if (data.version > VERSION) throw new Error('This project was saved by a newer version');
-  const doc = emptyDoc();
-  doc.nodes = data.nodes;
-  for (const [id, a] of Object.entries<{ positions: number[]; indices: number[] }>(
-    data.assets ?? {},
-  )) {
-    doc.assets[id] = {
-      positions: new Float32Array(a.positions),
-      indices: new Uint32Array(a.indices),
-    };
-  }
-  return { name: String(data.name ?? 'Untitled'), doc };
+  const assets = Object.entries<{ positions: number[]; indices: number[] }>(data.assets ?? {}).map(
+    ([id, a]): [string, MeshAsset] => [
+      id,
+      { positions: new Float32Array(a.positions), indices: new Uint32Array(a.indices) },
+    ],
+  );
+  return {
+    name: String(data.name ?? 'Untitled'),
+    doc: {
+      ...emptyDoc(),
+      features: legacy ? migrateLegacy(data.nodes) : data.features,
+      assets: Object.fromEntries(assets),
+    },
+  };
 }

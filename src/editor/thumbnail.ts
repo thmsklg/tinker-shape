@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { nodeMatrix } from '../document/transform';
+import { recipeFor, visibleBodies } from '../document/features';
+import { bodyMatrix } from '../document/transform';
 import type { Doc } from '../document/types';
 import { getMesh } from '../geometry/client';
 import {
-  BACKGROUND, createGeometry, createLights, createMaterial, styleMaterial,
+  createGeometry, createLights, createMaterial, createRenderer, HOME_DIRECTION, styleMaterial,
 } from './appearance';
 
 const WIDTH = 480;
@@ -13,18 +14,19 @@ const HEIGHT = 360;
 let renderer: THREE.WebGLRenderer | undefined;
 
 async function render(doc: Doc): Promise<string> {
-  const meshes = await Promise.all(doc.nodes.map((node) => getMesh(node, doc.assets)));
+  const bodies = visibleBodies(doc);
+  const meshes = await Promise.all(bodies.map((b) => getMesh(recipeFor(doc, b.id), doc.assets)));
   const scene = new THREE.Scene();
   scene.add(...createLights());
   const shapes = new THREE.Group();
   scene.add(shapes);
-  doc.nodes.forEach((node, i) => {
-    const { indexed, shaded } = createGeometry(meshes[i]);
-    indexed.dispose();
+  bodies.forEach((body, i) => {
+    const { surface, edges } = createGeometry(meshes[i]);
+    edges.dispose();
     const material = createMaterial();
-    styleMaterial(material, node);
-    const mesh = new THREE.Mesh(shaded, material);
-    mesh.applyMatrix4(nodeMatrix(node));
+    styleMaterial(material, body);
+    const mesh = new THREE.Mesh(surface, material);
+    mesh.applyMatrix4(bodyMatrix(body));
     shapes.add(mesh);
   });
 
@@ -34,16 +36,15 @@ async function render(doc: Doc): Promise<string> {
   camera.up.set(0, 0, 1);
   const distance = (sphere.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.05;
   camera.position
-    .set(0.55, -0.75, 0.6)
+    .set(...HOME_DIRECTION)
     .normalize()
     .multiplyScalar(distance)
     .add(sphere.center);
   camera.lookAt(sphere.center);
 
   if (!renderer) {
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer = createRenderer();
     renderer.setSize(WIDTH, HEIGHT);
-    renderer.setClearColor(BACKGROUND);
   }
   renderer.render(scene, camera);
   // Must be read in the same task as the render, before the buffer is cleared.

@@ -1,49 +1,38 @@
-export interface Field {
-  label: string;
-  value: number;
-}
+/** Room the form needs around its middle, so all of it stays inside the viewport. */
+const MARGIN_PX = 75;
+const HEIGHT_PX = 50;
 
-/** `values` holds what was typed, or undefined for fields left as they were. */
-type Commit = (values: (number | undefined)[]) => void;
-
-/** A small form that opens next to a handle. Enter or clicking away applies, Escape cancels. */
+/** A small form that opens over a number in the scene. Enter or clicking away applies, Esc cancels. */
 export class ValueEditor {
   private form?: HTMLFormElement;
   private apply?: () => void;
 
   constructor(private host: HTMLElement) {}
 
-  open(at: { x: number; y: number }, fields: Field[], onCommit: Commit): void {
+  get isOpen(): boolean {
+    return !!this.form;
+  }
+
+  open(at: { x: number; y: number }, name: string, value: number, onCommit: (value: number) => void): void {
     this.commit();
     const form = document.createElement('form');
-    form.className =
-      'absolute z-10 flex -translate-x-1/2 gap-2 rounded-xl border border-sky-300 bg-white p-2 shadow-lg';
-    // Keep the whole form inside the viewport.
-    const margin = fields.length * 55 + 20;
-    form.style.left = `${Math.min(Math.max(at.x, margin), this.host.clientWidth - margin)}px`;
-    form.style.top = `${Math.min(at.y + 14, this.host.clientHeight - 50)}px`;
-
-    const inputs = fields.map(({ label, value }) => {
-      const wrapper = document.createElement('label');
-      wrapper.className = 'flex items-center gap-1 text-xs text-slate-500';
-      const input = document.createElement('input');
-      input.className = 'input w-16 text-slate-800';
-      input.inputMode = 'decimal';
-      input.value = input.defaultValue = String(Math.round(value * 100) / 100);
-      input.setAttribute('aria-label', label);
-      wrapper.append(label, input);
-      form.appendChild(wrapper);
-      return input;
-    });
+    form.className = 'ts-value';
+    form.style.left = `${Math.min(Math.max(at.x, MARGIN_PX), this.host.clientWidth - MARGIN_PX)}px`;
+    form.style.top = `${Math.min(Math.max(at.y, HEIGHT_PX / 2), this.host.clientHeight - HEIGHT_PX / 2)}px`;
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.inputMode = 'decimal';
+    input.value = input.defaultValue = String(Math.round(value * 100) / 100);
+    input.setAttribute('aria-label', name);
+    label.append(name, input);
+    form.append(label);
 
     this.form = form;
     this.apply = () => {
-      const values = inputs.map((input) => {
-        const typed = Number(input.value.trim().replace(',', '.'));
-        const changed = input.value !== input.defaultValue && input.value.trim() !== '';
-        return changed && Number.isFinite(typed) ? typed : undefined;
-      });
-      if (values.some((v) => v !== undefined)) onCommit(values);
+      const typed = Number(input.value.trim().replace(',', '.'));
+      if (input.value.trim() && input.value !== input.defaultValue && Number.isFinite(typed)) {
+        onCommit(typed);
+      }
     };
     form.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
@@ -54,21 +43,19 @@ export class ValueEditor {
       }
       event.stopPropagation();
     });
-    form.addEventListener('focusout', (event) => {
-      if (this.form === form && !form.contains(event.relatedTarget as Node)) this.commit();
-    });
+    form.addEventListener('focusout', () => this.form === form && this.commit());
     this.host.appendChild(form);
-    inputs[0].select();
+    input.select();
   }
 
   commit(): void {
-    const apply = this.apply;
+    const { apply } = this;
     this.close();
     apply?.();
   }
 
   close(): void {
-    const form = this.form;
+    const { form } = this;
     // Cleared first: removing a focused element fires focusout.
     this.form = this.apply = undefined;
     form?.remove();

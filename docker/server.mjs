@@ -6,6 +6,8 @@ import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 
 const PORT = Number(process.env.PORT ?? 8080);
+// Only this computer can reach it unless told otherwise: there is no login.
+const HOST = process.env.HOST ?? '127.0.0.1';
 const DATA_DIR = resolve(process.env.DATA_DIR ?? '/data');
 const APP_DIR = resolve(process.env.APP_DIR ?? 'dist');
 const WORKSPACES = join(DATA_DIR, 'workspaces');
@@ -19,6 +21,7 @@ const TYPES = {
   '.json': 'application/json',
   '.wasm': 'application/wasm',
   '.ttf': 'font/ttf',
+  '.svg': 'image/svg+xml',
 };
 
 class HttpError extends Error {
@@ -89,7 +92,7 @@ async function listWorkspaces() {
 async function api(request, response, path) {
   const { method } = request;
   if (path === '/api/health' && method === 'GET') {
-    return send(response, 200, '{"app":"thinker-cad"}');
+    return send(response, 200, '{"app":"tinker-shape"}');
   }
   if (path === '/api/settings') {
     if (method === 'GET') return send(response, 200, (await readOptional(SETTINGS)) ?? '{}');
@@ -111,7 +114,7 @@ async function api(request, response, path) {
     }
     if (method === 'PUT') {
       const { text, data } = await readBody(request);
-      if (data?.format !== 'thinker-cad' || data.id !== id) {
+      if (data?.format !== 'tinker-shape' || data.id !== id) {
         throw new HttpError(400, 'Not a workspace');
       }
       await writeAtomic(file, text);
@@ -162,7 +165,7 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(PORT, () => console.log(`Thinker CAD on port ${PORT}, data in ${DATA_DIR}`));
+server.listen(PORT, HOST, () => console.log(`TinkerShape on port ${PORT}, data in ${DATA_DIR}`));
 
 // As the container's first process, Node ignores these signals unless told to stop.
 for (const signal of ['SIGINT', 'SIGTERM']) {
