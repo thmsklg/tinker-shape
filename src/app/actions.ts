@@ -1,29 +1,34 @@
-import { Quaternion, Vector3 } from 'three';
-import { createPrimitive, newId } from '../document/factory';
-import { alignOffsets, cloneNode, mirrorNode, ungroup, type AlignMode } from '../document/operations';
-import { deserialize, serialize } from '../document/serializer';
-import { boundsOf, clean, nodeMatrix, toRotation } from '../document/transform';
-import type { GroupOp, PrimitiveKind, Project, ShapeNode, Vec3 } from '../document/types';
+import { Box3, Quaternion, Vector3 } from 'three';
+import { sameEdge } from '../document/edges';
+import { createEdgeFeature, createPrimitive, EDGE_STYLES, newId } from '../document/factory';
+import {
+  edgeFeatures, findBody, findFeature, parentOf, recipeFor, rootOf, visibleBodies,
+  withDependencies,
+} from '../document/features';
+import {
+  alignOffsets, cloneFeatures, mapBodies, mirrorBody, refitGroup, removeBodies, ungroup,
+  type AlignMode,
+} from '../document/operations';
+import { bodyMatrix, boundsOf, clean, toRotation } from '../document/transform';
+import type {
+  Body, Doc, EdgeFeature, EdgeRef, EdgeStyle, Feature, GroupOp, PrimitiveKind, Vec3,
+} from '../document/types';
 import { call, getMesh } from '../geometry/client';
-import { exporters, type ExportFormat, type ExportObject } from '../geometry/exporters';
-import { importMeshes } from '../geometry/importers';
-import { mapNodes, newProject, useDocument } from '../state/documentStore';
+import { recipeAssets } from '../geometry/recipeAssets';
+import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
-import { saveProject } from '../storage/projectDatabase';
-import { showWorkspace } from './routes';
+import { useLook } from '../state/lookStore';
 
 const doc = () => useDocument.getState().doc;
 const apply = (...args: Parameters<ReturnType<typeof useDocument.getState>['apply']>) =>
   useDocument.getState().apply(...args);
 const editor = () => useEditor.getState();
 
-export const selectedNodes = (): ShapeNode[] => {
-  const { selection } = editor();
-  return doc().nodes.filter((n) => selection.includes(n.id));
-};
+export const selectedBodies = (): Body[] =>
+  editor().selection.flatMap((id) => findBody(doc(), id) ?? []);
 
 /** Reports failures of async actions in the status bar instead of dropping them. */
-async function guard(label: string, action: () => Promise<void>): Promise<void> {
+export async function guard(label: string, action: () => Promise<void>): Promise<void> {
   try {
     await action();
   } catch (error) {
@@ -31,13 +36,25 @@ async function guard(label: string, action: () => Promise<void>): Promise<void> 
   }
 }
 
-function add(nodes: ShapeNode[]): void {
-  apply((d) => ({ ...d, nodes: [...d.nodes, ...nodes] }));
-  editor().select(nodes.map((n) => n.id));
+export function addFeatures(features: Feature[], bodyIds: string[]): void {
+  apply((d) => ({ ...d, features: [...d.features, ...features] }));
+  editor().select(bodyIds);
 }
 
-/** Where a shape of `height` rests on a surface point with the given normal. */
-export function placement(point: Vector3, normal: Vector3, height: number) {
+/** Switches between Basic and Advanced, leaving nothing active that Basic cannot show. */
+export function setAdvanced(advanced: boolean): void {
+  if (!advanced) {
+    const { mode, selection, select, set } = editor();
+    if (mode === 'edges') set({ mode: 'select' });
+    select([...new Set(selection.map((id) => rootOf(doc(), id)))]);
+  }
+  useLook.setState({ advanced });
+}
+
+// ---- adding and changing bodies -------------------------------------------
+
+/** Where a body of `height` rests on a surface point with the given normal. */
+function placement(point: Vector3, normal: Vector3, height: number) {
   return {
     position: point
       .clone()
@@ -48,42 +65,73 @@ export function placement(point: Vector3, normal: Vector3, height: number) {
   };
 }
 
+/** Steps sideways on the workplane until a body of `size` no longer overlaps another. */
+function freeSpot(size: Vec3): { point: Vector3; normal: Vector3 } {
+  const { workplane } = editor();
+  const normal = new Vector3(...workplane.normal);
+  const along = new Vector3(1, 0, 0).applyQuaternion(
+    new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal),
+  );
+  const point = new Vector3(...workplane.origin);
+  const reach = ([width, depth]: Vec3) => Math.max(width, depth) / 2;
+  const taken = () => {
+    const centre = point.clone().addScaledVector(normal, size[2] / 2);
+    return visibleBodies(doc()).some(
+      (b) => centre.distanceTo(new Vector3(...b.position)) < reach(size) + reach(b.size),
+    );
+  };
+  while (taken()) point.addScaledVector(along, 5);
+  return { point, normal };
+}
+
 export function addShape(kind: PrimitiveKind, at?: { point: Vector3; normal: Vector3 }) {
   return guard('Adding the shape', async () => {
-    const { workplane } = editor();
-    const node = createPrimitive(kind);
-    if (node.kind === 'text') {
-      const aspect = await call('textAspect', { text: node.text });
-      node.size = [clean(node.size[1] * aspect), node.size[1], node.size[2]];
+    const body = createPrimitive(kind);
+    if (body.kind === 'text') {
+      const aspect = await call('textAspect', { text: body.text });
+      body.size = [clean(body.size[1] * aspect), body.size[1], body.size[2]];
     }
-    let target = at;
-    if (!target) {
-      // Step sideways on the workplane until the shape no longer overlaps another.
-      const normal = new Vector3(...workplane.normal);
-      const along = new Vector3(1, 0, 0).applyQuaternion(
-        new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal),
-      );
-      const point = new Vector3(...workplane.origin);
-      const reach = (size: Vec3) => Math.max(size[0], size[1]) / 2;
-      const taken = () => {
-        const centre = point.clone().addScaledVector(normal, node.size[2] / 2);
-        return doc().nodes.some(
-          (n) => centre.distanceTo(new Vector3(...n.position)) < reach(node.size) + reach(n.size),
-        );
-      };
-      while (taken()) point.addScaledVector(along, 5);
-      target = { point, normal };
-    }
-    add([{ ...node, ...placement(target.point, target.normal, node.size[2]) }]);
+    const { point, normal } = at ?? freeSpot(body.size);
+    addFeatures([{ ...body, ...placement(point, normal, body.size[2]) }], [body.id]);
   });
 }
 
-export function updateNode(id: string, patch: Partial<ShapeNode>, coalesceKey?: string): void {
-  apply(mapNodes([id], (n) => ({ ...n, ...patch }) as ShapeNode), coalesceKey);
+/** Fits every group around a changed body to its new shape, from the inside out. */
+async function refitted(changed: Doc, id: string): Promise<Doc> {
+  let result = changed;
+  for (let group = parentOf(result, id); group; group = parentOf(result, group.id)) {
+    if (group.kind !== 'group') break;
+    const inputs = group.inputs.map((input) => recipeFor(result, input));
+    const params = { op: group.op, inputs };
+    const layout = await call('layout', params, recipeAssets(inputs, result.assets));
+    if (!layout) throw new Error(`nothing would be left of ${group.name}`);
+    result = refitGroup(result, group.id, layout);
+  }
+  return result;
 }
 
+/** Applies a change to a body, and to the groups that contain it. */
+function change(id: string, step: (d: Doc) => Doc, coalesceKey?: string): Promise<void> {
+  if (!parentOf(doc(), id)) {
+    apply(step, coalesceKey);
+    return Promise.resolve();
+  }
+  return guard('Changing the part', async () => {
+    const before = doc();
+    const after = await refitted(step(before), id);
+    // Something newer has been done in the meantime, such as the next step of a slider.
+    if (doc() === before) apply(() => after, coalesceKey);
+  });
+}
+
+export const updateBody = (id: string, patch: Partial<Body>, coalesceKey?: string) =>
+  change(id, mapBodies([id], (b) => ({ ...b, ...patch }) as Body), coalesceKey);
+
 export function updateSelection(patch: { color?: string; hole?: boolean }, coalesceKey?: string) {
-  apply(mapNodes(editor().selection, (n) => ({ ...n, ...patch })), coalesceKey);
+  const { selection } = editor();
+  const step = mapBodies(selection, (b) => ({ ...b, ...patch }));
+  if (selection.length === 1) void change(selection[0], step, coalesceKey);
+  else apply(step, coalesceKey);
 }
 
 /** New text keeps its height and depth; the width follows the lettering. */
@@ -91,55 +139,64 @@ export function setText(id: string, text: string) {
   return guard('Changing the text', async () => {
     if (!text.trim()) return;
     const aspect = await call('textAspect', { text });
-    apply(
-      mapNodes([id], (n) =>
-        n.kind === 'text'
-          ? { ...n, text, size: [clean(n.size[1] * aspect), n.size[1], n.size[2]] }
-          : n,
-      ),
-    );
+    const size = findBody(doc(), id)?.size;
+    if (size) await updateBody(id, { text, size: [clean(size[1] * aspect), size[1], size[2]] } as Partial<Body>);
   });
 }
 
 export function deleteSelection(): void {
-  const { selection } = editor();
+  const { openEdges } = editor();
+  if (openEdges) return deleteEdges(openEdges);
+  // A part of a group cannot go on its own: the group would refer to something that is gone.
+  const selection = editor().selection.filter((id) => !parentOf(doc(), id));
   if (!selection.length) return;
-  apply((d) => ({ ...d, nodes: d.nodes.filter((n) => !selection.includes(n.id)) }));
+  apply((d) => removeBodies(d, selection));
   editor().select([]);
 }
 
+function insertCopies(features: Feature[], bodyIds: string[], offset: Vec3): string[] {
+  const copies = cloneFeatures(features, offset, bodyIds);
+  const ids = features.flatMap((f, i) => (bodyIds.includes(f.id) ? [copies[i].id] : []));
+  addFeatures(copies, ids);
+  return ids;
+}
+
+const copied = () => {
+  const bodyIds = editor().selection.filter((id) => !parentOf(doc(), id));
+  return { bodyIds, features: bodyIds.flatMap((id) => withDependencies(doc(), id)) };
+};
+
 export function duplicate(): void {
-  const { snap } = editor();
-  const step = Math.max(snap, 1) * 5;
-  const copies = selectedNodes().map((n) => cloneNode(n, [step, step, 0]));
-  if (copies.length) add(copies);
+  const { bodyIds, features } = copied();
+  const step = Math.max(editor().snap, 1) * 5;
+  if (features.length) insertCopies(features, bodyIds, [step, step, 0]);
 }
 
 export function copy(): void {
-  if (editor().selection.length) editor().set({ clipboard: selectedNodes() });
+  const clipboard = copied();
+  if (clipboard.features.length) editor().set({ clipboard });
 }
 
 export function paste(): void {
-  const { clipboard } = editor();
-  if (!clipboard.length) return;
-  const copies = clipboard.map((n) => cloneNode(n, [5, 5, 0]));
-  editor().set({ clipboard: copies });
-  add(copies);
+  const { bodyIds, features } = editor().clipboard;
+  if (!features.length) return;
+  insertCopies(features, bodyIds, [5, 5, 0]);
+  // The next copy goes beside this one.
+  editor().set({ clipboard: copied() });
 }
 
 export function selectAll(): void {
-  editor().select(doc().nodes.map((n) => n.id));
+  editor().select(visibleBodies(doc()).map((b) => b.id));
 }
 
 export function nudge(delta: Vec3): void {
-  apply(
-    mapNodes(editor().selection, (n) => ({
-      ...n,
-      position: n.position.map((p, i) => clean(p + delta[i])) as Vec3,
-    })),
-    'nudge',
-  );
+  const moved = (b: Body) => ({ ...b, position: b.position.map((p, i) => clean(p + delta[i])) as Vec3 });
+  const { selection } = editor();
+  if (selection.length === 1) void change(selection[0], mapBodies(selection, moved), 'nudge');
+  else apply(mapBodies(selection, moved), 'nudge');
 }
+
+// ---- groups ----------------------------------------------------------------
 
 const GROUP_NAMES: Record<GroupOp, string> = {
   group: 'Group',
@@ -150,20 +207,19 @@ const GROUP_NAMES: Record<GroupOp, string> = {
 
 export function groupSelection(op: GroupOp) {
   return guard(GROUP_NAMES[op], async () => {
-    // Selection order matters: subtraction removes the later shapes from the first.
-    const { selection } = editor();
+    // Selection order matters: subtraction removes the later bodies from the first.
     const before = doc();
-    const members = selection
-      .map((id) => before.nodes.find((n) => n.id === id))
-      .filter((n) => n !== undefined);
+    const members = selectedBodies().filter((b) => !parentOf(before, b.id));
     if (members.length < 2) return;
 
-    const layout = await call('group', { op, children: members }, before.assets);
-    if (!layout) throw new Error('the result would be empty');
+    const ids = members.map((m) => m.id);
+    const inputs = ids.map((id) => recipeFor(before, id));
+    const layout = await call('layout', { op, inputs }, recipeAssets(inputs, before.assets));
+    if (!layout) throw new Error('nothing would be left');
     if (doc() !== before) throw new Error('the design changed while computing, please retry');
 
     const first = members.find((m) => !m.hole) ?? members[0];
-    const group: ShapeNode = {
+    const group: Body = {
       id: newId(),
       kind: 'group',
       op,
@@ -174,46 +230,115 @@ export function groupSelection(op: GroupOp) {
       rotation: [0, 0, 0],
       size: layout.size.map(clean) as Vec3,
       naturalSize: layout.size.map(clean) as Vec3,
-      children: members.map((m) => ({
-        ...m,
-        position: m.position.map((p, i) => p - layout.center[i]) as Vec3,
-      })),
+      inputs: ids,
     };
-    apply((d) => ({
-      ...d,
-      nodes: [...d.nodes.filter((n) => !selection.includes(n.id)), group],
+    const recentred = mapBodies(ids, (b) => ({
+      ...b,
+      position: b.position.map((p, i) => p - layout.center[i]) as Vec3,
     }));
+    apply((d) => ({ ...recentred(d), features: [...recentred(d).features, group] }));
     editor().select([group.id]);
   });
 }
 
 export function ungroupSelection(): void {
-  const groups = selectedNodes().filter((n) => n.kind === 'group');
+  const groups = selectedBodies().flatMap((b) =>
+    b.kind === 'group' && !parentOf(doc(), b.id) ? [b] : [],
+  );
   if (!groups.length) return;
-  const released = groups.map((g) => ({ id: g.id, children: ungroup(g) }));
-  apply((d) => ({
-    ...d,
-    nodes: d.nodes.flatMap((n) => released.find((r) => r.id === n.id)?.children ?? [n]),
-  }));
-  editor().select(released.flatMap((r) => r.children.map((c) => c.id)));
+  apply((d) => groups.reduce((result, g) => ungroup(result, g.id), d));
+  editor().select(groups.flatMap((g) => g.inputs));
 }
 
-async function worldBounds(node: ShapeNode) {
-  const { positions } = await getMesh(node, doc().assets);
-  return boundsOf(positions, nodeMatrix(node));
+// ---- edges -----------------------------------------------------------------
+
+/** Radius a new rounding starts with (mm). */
+const FIRST_AMOUNT = 1;
+
+/** Adds an edge to the picked ones, or takes it out again. */
+export function pickEdge(edge: EdgeRef): void {
+  const { pickedEdges } = editor();
+  const others = pickedEdges.filter((e) => !sameEdge(e, edge));
+  editor().set({ pickedEdges: others.length < pickedEdges.length ? others : [...pickedEdges, edge] });
 }
 
-/** Moves each selected shape straight down (or up) until its lowest point touches the ground. */
+/** Rounds or chamfers the edges picked in edge mode. */
+export function roundPickedEdges(style: EdgeStyle): void {
+  const { selection, pickedEdges } = editor();
+  if (selection.length !== 1 || !pickedEdges.length) return;
+  const feature = createEdgeFeature(selection[0], pickedEdges, FIRST_AMOUNT, style);
+  void change(selection[0], (d) => ({ ...d, features: [...d.features, feature] }));
+  editor().set({ mode: 'select', pickedEdges: [], openEdges: feature.id });
+}
+
+/** The feature that rounds every edge of a body, if it has one. */
+export const allEdgesOf = (d: Doc, bodyId: string): EdgeFeature | undefined =>
+  edgeFeatures(d, bodyId).find((f) => f.edges === 'all');
+
+/** Rounds every edge of a body; 0 makes them sharp again. */
+export function roundAllEdges(bodyId: string, amount: number): void {
+  const existing = allEdgesOf(doc(), bodyId);
+  if (existing && amount > 0) return updateEdges(existing.id, { amount });
+  if (existing) return deleteEdges(existing.id);
+  if (amount <= 0) return;
+  const feature = createEdgeFeature(bodyId, 'all', amount);
+  void change(bodyId, (d) => ({ ...d, features: [...d.features, feature] }), `${bodyId}-edges`);
+}
+
+export function updateEdges(
+  id: string,
+  patch: Partial<Pick<EdgeFeature, 'amount' | 'style'>>,
+): void {
+  const feature = findFeature(doc(), id);
+  if (feature?.kind !== 'edges') return;
+  const name = patch.style ? { name: EDGE_STYLES[patch.style] } : {};
+  void change(
+    feature.target,
+    (d) => ({
+      ...d,
+      features: d.features.map((f) =>
+        f.id === id ? ({ ...f, ...patch, ...name } as EdgeFeature) : f,
+      ),
+    }),
+    `${feature.target}-edges`,
+  );
+}
+
+export function deleteEdges(id: string): void {
+  const feature = findFeature(doc(), id);
+  if (feature?.kind !== 'edges') return;
+  if (editor().openEdges === id) editor().set({ openEdges: undefined });
+  void change(feature.target, (d) => ({ ...d, features: d.features.filter((f) => f.id !== id) }));
+}
+
+// ---- arranging -------------------------------------------------------------
+
+/** What can be arranged in the scene: whole bodies, not parts of groups. */
+const arrangeable = () => selectedBodies().filter((b) => !parentOf(doc(), b.id));
+
+async function worldBounds(body: Body): Promise<Box3> {
+  const { assets } = doc();
+  const recipe = recipeFor(doc(), body.id);
+  try {
+    const { min, max } = await call('bounds', { recipe }, recipeAssets([recipe], assets));
+    return new Box3(new Vector3(...min), new Vector3(...max));
+  } catch {
+    // An imported mesh that is not watertight has only its triangles to go by.
+    return boundsOf((await getMesh(recipe, assets)).positions, bodyMatrix(body));
+  }
+}
+
+/** Moves each selected body straight down (or up) until its lowest point touches the ground. */
 export function placeOnGround() {
   return guard('Place on ground', async () => {
-    const nodes = selectedNodes();
-    const boxes = await Promise.all(nodes.map(worldBounds));
-    const drop = new Map(nodes.map((n, i) => [n.id, boxes[i].min.z]));
+    const bodies = arrangeable();
+    const boxes = await Promise.all(bodies.map(worldBounds));
+    const drop = new Map(bodies.map((b, i) => [b.id, boxes[i].min.z]));
     if (boxes.every((b) => clean(b.min.z) === 0)) return;
     apply(
-      mapNodes([...drop.keys()], (n) => ({
-        ...n,
-        position: [n.position[0], n.position[1], clean(n.position[2] - drop.get(n.id)!)],
+      mapBodies([...drop.keys()], (b) => ({
+        ...b,
+        position: [b.position[0], b.position[1], clean(b.position[2] - drop.get(b.id)!)],
       })),
     );
   });
@@ -222,120 +347,30 @@ export function placeOnGround() {
 /** Mirrors the selection as a whole, so it stays in the space it already occupies. */
 export function mirror(axis: 0 | 1 | 2) {
   return guard('Mirror', async () => {
-    const nodes = selectedNodes();
-    if (!nodes.length) return;
-    const all = (await Promise.all(nodes.map(worldBounds))).reduce((a, b) => a.union(b));
+    const bodies = arrangeable();
+    if (!bodies.length) return;
+    const all = (await Promise.all(bodies.map(worldBounds))).reduce((a, b) => a.union(b));
     const middle = (all.min.getComponent(axis) + all.max.getComponent(axis)) / 2;
-    apply(
-      mapNodes(
-        nodes.map((n) => n.id),
-        (n) => mirrorNode(n, axis, middle),
-      ),
-    );
+    apply(mapBodies(bodies.map((b) => b.id), (b) => mirrorBody(b, axis, middle)));
   });
 }
 
 export function align(axis: 0 | 1 | 2, mode: AlignMode) {
   return guard('Align', async () => {
-    const nodes = selectedNodes();
-    if (nodes.length < 2) return;
-    const boxes = await Promise.all(nodes.map(worldBounds));
+    const bodies = arrangeable();
+    if (bodies.length < 2) return;
+    const boxes = await Promise.all(bodies.map(worldBounds));
     const offsets = alignOffsets(
       boxes.map((b) => ({ min: b.min.getComponent(axis), max: b.max.getComponent(axis) })),
       mode,
     );
+    const offsetOf = new Map(bodies.map((b, i) => [b.id, offsets[i]]));
     apply(
-      mapNodes(
-        nodes.map((n) => n.id),
-        (n) => {
-          const position = [...n.position] as Vec3;
-          position[axis] = clean(position[axis] + offsets[nodes.findIndex((m) => m.id === n.id)]);
-          return { ...n, position };
-        },
-      ),
-    );
-  });
-}
-
-function download(filename: string, data: Uint8Array | string): void {
-  const url = URL.createObjectURL(new Blob([data as BlobPart]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-const fileName = (extension: string, name = useDocument.getState().name) =>
-  `${name.replace(/[^\p{L}\p{N}_-]+/gu, '_') || 'design'}.${extension}`;
-
-/** Exports the selection, or everything if nothing is selected. Holes are never exported. */
-export function exportAs(format: ExportFormat) {
-  return guard('Export', async () => {
-    const selected = selectedNodes();
-    const nodes = (selected.length ? selected : doc().nodes).filter((n) => !n.hole);
-    if (!nodes.length) throw new Error('there are no solid shapes to export');
-    const objects: ExportObject[] = await Promise.all(
-      nodes.map(async (node) => {
-        const mesh = await getMesh(node, doc().assets);
-        const matrix = nodeMatrix(node);
-        const point = new Vector3();
-        const positions = new Float32Array(mesh.positions.length);
-        for (let i = 0; i < positions.length; i += 3) {
-          point.fromArray(mesh.positions, i).applyMatrix4(matrix).toArray(positions, i);
-        }
-        return { name: node.name, color: node.color, positions, indices: mesh.indices };
+      mapBodies([...offsetOf.keys()], (b) => {
+        const position = [...b.position] as Vec3;
+        position[axis] = clean(position[axis] + offsetOf.get(b.id)!);
+        return { ...b, position };
       }),
-    );
-    download(fileName(format), exporters[format](objects));
-    editor().notify(`Exported ${objects.length} object(s) as ${format.toUpperCase()}`);
-  });
-}
-
-/** Downloads a workspace as a JSON file that can be opened again here or elsewhere. */
-export function saveProjectFile({ name, doc }: Pick<Project, 'name' | 'doc'> = useDocument.getState()) {
-  download(fileName('tcad.json', name), serialize(name, doc));
-}
-
-export function openFile(file: File) {
-  return guard(`Opening ${file.name}`, async () => {
-    if (file.name.toLowerCase().endsWith('.json')) {
-      const { name, doc } = deserialize(await file.text());
-      const project = { ...newProject(name), doc };
-      await saveProject(project);
-      showWorkspace(project.id);
-      return;
-    }
-    const meshes = importMeshes(file.name, new Uint8Array(await file.arrayBuffer()));
-    const assets: Record<string, { positions: Float32Array; indices: Uint32Array }> = {};
-    const nodes: ShapeNode[] = [];
-    let open = 0;
-    for (const { name, positions, indices } of meshes) {
-      const assetId = newId();
-      const asset = { positions, indices };
-      if (!(await call('isSolid', { asset }))) open++;
-      assets[assetId] = asset;
-      const box = boundsOf(positions);
-      // Shapes need a non-zero extent on every axis to be resizable.
-      const size = box.getSize(new Vector3()).toArray().map((s) => Math.max(s, 0.001)) as Vec3;
-      nodes.push({
-        id: newId(),
-        kind: 'mesh',
-        assetId,
-        name,
-        color: '#9aa4b2',
-        hole: false,
-        position: box.getCenter(new Vector3()).toArray() as Vec3,
-        rotation: [0, 0, 0],
-        size,
-      });
-    }
-    apply((d) => ({ nodes: [...d.nodes, ...nodes], assets: { ...d.assets, ...assets } }));
-    editor().select(nodes.map((n) => n.id));
-    editor().notify(
-      open
-        ? `Imported ${nodes.length} object(s); ${open} not watertight, so they cannot be grouped`
-        : `Imported ${nodes.length} object(s)`,
     );
   });
 }

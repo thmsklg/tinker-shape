@@ -1,11 +1,15 @@
-import type { GroupOp, MeshAsset, ShapeNode } from '../document/types';
-import type { GroupLayout, MeshData } from './evaluate';
+import type { Recipe } from '../document/features';
+import type { GroupLayout } from '../document/operations';
+import type { GroupOp, MeshAsset } from '../document/types';
+import type { Bounds, BodyMesh, NamedRecipe } from './evaluate';
 
 export interface Requests {
-  mesh: { params: { node: ShapeNode }; result: MeshData };
-  group: { params: { op: GroupOp; children: ShapeNode[] }; result: GroupLayout | null };
+  mesh: { params: { recipe: Recipe }; result: BodyMesh };
+  bounds: { params: { recipe: Recipe }; result: Bounds };
+  layout: { params: { op: GroupOp; inputs: Recipe[] }; result: GroupLayout | null };
+  step: { params: { bodies: NamedRecipe[] }; result: string };
   textAspect: { params: { text: string }; result: number };
-  isSolid: { params: { asset: MeshAsset }; result: boolean };
+  isWatertight: { params: { asset: MeshAsset }; result: boolean };
 }
 
 export type Request = {

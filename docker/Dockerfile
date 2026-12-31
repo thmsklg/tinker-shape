@@ -1,15 +1,17 @@
-# Build from the repository root: docker build -f docker/Dockerfile -t thinker-cad .
+# Build from the repository root: docker build -f docker/Dockerfile -t tinker-shape .
 FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html tsconfig.json vite.config.ts ./
 COPY src ./src
+COPY public ./public
 RUN npm run build
 
 FROM node:26-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
+# The port is only published to this computer, see compose.yaml.
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 DATA_DIR=/data
 COPY --from=build /app/dist ./dist
 COPY docker/server.mjs ./
 RUN mkdir /data && chown node:node /data

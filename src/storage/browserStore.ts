@@ -6,7 +6,7 @@ let database: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('thinker-cad', 1);
+    const request = indexedDB.open('tinker-shape', 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -37,7 +37,7 @@ export const listProjects = async (): Promise<Project[]> =>
     (a, b) => b.updatedAt - a.updatedAt,
   );
 
-const SETTINGS_KEY = 'thinker-cad-settings';
+const SETTINGS_KEY = 'tinker-shape-settings';
 
 export const loadSettings = async (): Promise<unknown> =>
   JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');

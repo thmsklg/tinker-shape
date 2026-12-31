@@ -4,8 +4,12 @@ const DATA_DIR = 'node_modules/.cache/e2e-data';
 
 export default defineConfig({
   testDir: 'e2e',
+  fullyParallel: true,
+  workers: 4,
   use: {
     ...devices['Desktop Chrome'],
+    // Windows always has Edge, so nothing has to be downloaded there.
+    channel: process.platform === 'win32' ? 'msedge' : undefined,
     viewport: { width: 1400, height: 850 },
     // Software WebGL, so the viewport also works on machines without a GPU.
     launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] },
@@ -23,10 +27,11 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `rm -rf ${DATA_DIR} && npm run build && node docker/server.mjs`,
+      command: `node -e "fs.rmSync('${DATA_DIR}', { recursive: true, force: true })" && npm run build && node docker/server.mjs`,
       env: { PORT: '4319', DATA_DIR },
       url: 'http://localhost:4319/api/health',
       reuseExistingServer: false,
+      timeout: 120_000,
     },
   ],
 });

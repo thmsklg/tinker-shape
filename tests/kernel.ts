@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
-import Module from 'manifold-3d';
+import Manifold from 'manifold-3d';
+import { OcctKernel } from 'occt-wasm';
 import { parse } from 'opentype.js';
-import type { Kernel } from '../src/geometry/evaluate';
+import type { Kernels } from '../src/geometry/evaluate';
 
-export async function loadKernel(): Promise<Kernel> {
-  const wasm = await Module();
-  wasm.setup();
+export async function loadKernels(): Promise<Kernels> {
+  const [occt, manifold] = await Promise.all([OcctKernel.init(), Manifold()]);
+  manifold.setup();
   const bytes = readFileSync('node_modules/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf');
   const font = parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-  return { wasm, font, assets: {} };
+  return { occt, manifold, font };
 }

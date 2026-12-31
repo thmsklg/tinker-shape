@@ -1,122 +1,160 @@
-import {
-  AlignStartVertical, ArrowDownToLine, Blend, ClipboardPaste, Combine, Copy, CopyPlus, Download, FlipHorizontal2, Group, Layers, Move3d,
-  Redo2, Rotate3d, Ruler, Save, SquareDashedBottom, SquaresSubtract, Trash2, Undo2,
-  Ungroup, Upload, type LucideIcon,
-} from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import * as actions from '../app/actions';
+import { exportAs, openFile, saveProjectFile, type FileFormat } from '../app/files';
 import { showWorkspaces } from '../app/routes';
-import type { ExportFormat } from '../geometry/exporters';
+import { findBody } from '../document/features';
+import type { GroupOp } from '../document/types';
 import { IMPORT_EXTENSIONS } from '../geometry/importers';
+import { Field, Icon, IconButton, MenuButton, Segmented } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
-import { useEditor } from '../state/editorStore';
+import { useEditor, type Mode } from '../state/editorStore';
+import { useLook } from '../state/lookStore';
+import { ShapeTools } from './ShapeLibrary';
+import { showSettings } from './Settings';
 
-function Tool({ icon: Icon, label, onClick, disabled, active }: {
-  icon: LucideIcon;
+/** Tools marked `advanced` are left out in Basic. */
+interface Tool {
+  icon: string;
   label: string;
-  onClick(): void;
-  disabled?: boolean;
-  active?: boolean;
-}) {
+  advanced?: boolean;
+}
+
+const MODES: (Tool & { mode: Mode })[] = [
+  { mode: 'mirror', icon: 'mirror', label: 'Mirror (F)' },
+  { mode: 'align', icon: 'align', label: 'Align (L)' },
+  { mode: 'edges', icon: 'roundEdge', label: 'Round edges (E)', advanced: true },
+  { mode: 'workplane', icon: 'plane', label: 'Workplane (W)' },
+  { mode: 'ruler', icon: 'ruler', label: 'Ruler (M)' },
+];
+
+const COMBINE: (Tool & { op: GroupOp })[] = [
+  { op: 'group', icon: 'group', label: 'Group: join and cut out holes (Ctrl+G)' },
+  { op: 'subtract', icon: 'subtract', label: 'Subtract from the first shape', advanced: true },
+  { op: 'intersect', icon: 'intersect', label: 'Keep only the overlap', advanced: true },
+];
+
+const FORMATS: { format: FileFormat; label: string; hint: string }[] = [
+  { format: 'stl', label: 'STL', hint: '3D printing' },
+  { format: '3mf', label: '3MF', hint: '3D printing, with colours' },
+  { format: 'step', label: 'STEP', hint: 'Exact, for other CAD apps' },
+  { format: 'obj', label: 'OBJ', hint: '3D graphics' },
+  { format: 'glb', label: 'GLB', hint: 'Websites and viewers' },
+];
+
+const LEVELS = [
+  { value: 'basic', label: 'Basic', title: 'Shapes, holes and groups' },
+  { value: 'advanced', label: 'Advanced', title: 'Also the feature list, single edges and more tools' },
+];
+
+const Group = ({ children }: { children: ReactNode }) => <div className="ts-tools">{children}</div>;
+
+/** The hidden file field behind an Open button. */
+export function OpenButton({ label, accept }: { label: string; accept: string[] }) {
+  const file = useRef<HTMLInputElement>(null);
   return (
-    <button
-      className={`btn p-1.5 ${active ? 'btn-active' : ''}`}
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Icon size={18} />
-    </button>
+    <>
+      <IconButton icon="upload" label={label} onClick={() => file.current?.click()} />
+      <input
+        ref={file}
+        hidden
+        data-testid="file-input"
+        type="file"
+        accept={accept.join(',')}
+        onChange={(e) => {
+          const chosen = e.target.files?.[0];
+          e.target.value = '';
+          if (chosen) void openFile(chosen);
+        }}
+      />
+    </>
   );
 }
 
-const Divider = () => <span className="mx-1 h-6 w-px bg-slate-200" />;
+export const HomeButton = () => (
+  <button className="ts-home" title="All designs" onClick={showWorkspaces}>
+    <img src="./icon.svg" alt="" />
+    TinkerShape
+  </button>
+);
 
-export function Toolbar() {
-  const file = useRef<HTMLInputElement>(null);
-  const { name, rename, undo, redo, past, future, doc } = useDocument();
-  const { selection, clipboard, tool, mode, set } = useEditor();
+/** Everything that changes the design. Basic has it beside the name, Advanced in a row of its own. */
+function Tools() {
+  const doc = useDocument((s) => s.doc);
+  const { selection, clipboard, tool, mode, set, switchMode } = useEditor();
   const count = selection.length;
-  const hasGroup = doc.nodes.some((n) => selection.includes(n.id) && n.kind === 'group');
+  const hasGroup = selection.some((id) => findBody(doc, id)?.kind === 'group');
+  const isMoving = mode === 'select';
+  const isAdvanced = useLook((s) => s.advanced);
+  const isShown = (item: Tool) => isAdvanced || !item.advanced;
 
   return (
-    <header className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-3 py-2">
-      <button
-        className="mr-2 cursor-pointer rounded font-bold text-sky-600 hover:text-sky-800"
-        title="All workspaces"
-        onClick={showWorkspaces}
-      >
-        Thinker CAD
-      </button>
-      <input
-        aria-label="Project name"
-        className="input w-40"
-        value={name}
-        onChange={(e) => rename(e.target.value)}
-      />
-      <Divider />
-      <Tool icon={Undo2} label="Undo" disabled={!past.length} onClick={undo} />
-      <Tool icon={Redo2} label="Redo" disabled={!future.length} onClick={redo} />
-      <Tool icon={Copy} label="Copy" disabled={!count} onClick={actions.copy} />
-      <Tool icon={ClipboardPaste} label="Paste" disabled={!clipboard.length} onClick={actions.paste} />
-      <Tool icon={CopyPlus} label="Duplicate" disabled={!count} onClick={actions.duplicate} />
-      <Tool icon={Trash2} label="Delete" disabled={!count} onClick={actions.deleteSelection} />
-      <button
-        className="btn flex items-center gap-1 py-1.5"
-        title="Place on ground (D)"
-        disabled={!count}
-        onClick={() => void actions.placeOnGround()}
-      >
-        <ArrowDownToLine size={16} />
-        Place on ground
-      </button>
-      <Divider />
-      <Tool icon={Group} label="Group" disabled={count < 2} onClick={() => void actions.groupSelection('group')} />
-      <Tool icon={Ungroup} label="Ungroup" disabled={!hasGroup} onClick={actions.ungroupSelection} />
-      <Tool icon={Combine} label="Union" disabled={count < 2} onClick={() => void actions.groupSelection('union')} />
-      <Tool icon={SquaresSubtract} label="Subtract (first minus the rest)" disabled={count < 2} onClick={() => void actions.groupSelection('subtract')} />
-      <Tool icon={Blend} label="Intersect" disabled={count < 2} onClick={() => void actions.groupSelection('intersect')} />
-      <Divider />
-      <Tool icon={Move3d} label="Move" active={tool === 'translate' && mode === 'select'} onClick={() => set({ tool: 'translate', mode: 'select' })} />
-      <Tool icon={Rotate3d} label="Rotate" active={tool === 'rotate' && mode === 'select'} onClick={() => set({ tool: 'rotate', mode: 'select' })} />
-      <Tool icon={FlipHorizontal2} label="Mirror" active={mode === 'mirror'} onClick={() => set({ mode: mode === 'mirror' ? 'select' : 'mirror' })} />
-      <Tool icon={AlignStartVertical} label="Align" active={mode === 'align'} onClick={() => set({ mode: mode === 'align' ? 'select' : 'align' })} />
-      <Tool icon={Layers} label="Workplane" active={mode === 'workplane'} onClick={() => set({ mode: mode === 'workplane' ? 'select' : 'workplane' })} />
-      <Tool icon={Ruler} label="Ruler" active={mode === 'ruler'} onClick={() => set({ mode: mode === 'ruler' ? 'select' : 'ruler' })} />
-      <Tool icon={SquareDashedBottom} label="Select all" disabled={!doc.nodes.length} onClick={actions.selectAll} />
+    <>
+      <Group>
+        <IconButton icon="copy" label="Copy (Ctrl+C)" disabled={!count} onClick={actions.copy} />
+        <IconButton icon="paste" label="Paste (Ctrl+V)" disabled={!clipboard.features.length} onClick={actions.paste} />
+        <IconButton icon="duplicate" label="Duplicate (Ctrl+D)" disabled={!count} onClick={actions.duplicate} />
+        <IconButton icon="trash" label="Delete (Del)" disabled={!count} onClick={actions.deleteSelection} />
+      </Group>
+      <Group>
+        {COMBINE.filter(isShown).map(({ op, icon, label }) => (
+          <IconButton key={op} icon={icon} label={label} disabled={count < 2} onClick={() => void actions.groupSelection(op)} />
+        ))}
+        <IconButton icon="ungroup" label="Ungroup (Ctrl+Shift+G)" disabled={!hasGroup} onClick={actions.ungroupSelection} />
+      </Group>
+      <Group>
+        <IconButton icon="move" label="Move (T)" on={isMoving && tool === 'translate'} onClick={() => set({ tool: 'translate', mode: 'select' })} />
+        <IconButton icon="rotR" label="Rotate (R)" on={isMoving && tool === 'rotate'} onClick={() => set({ tool: 'rotate', mode: 'select' })} />
+        {MODES.filter(isShown).map(({ mode: m, icon, label }) => (
+          <IconButton key={m} icon={icon} label={label} on={mode === m} onClick={() => switchMode(m)} />
+        ))}
+        <IconButton icon="ground" label="Place on ground (D)" disabled={!count} onClick={() => void actions.placeOnGround()} />
+      </Group>
+    </>
+  );
+}
 
-      <span className="ml-auto" />
-      <Tool icon={Upload} label="Import model or open project file" onClick={() => file.current?.click()} />
-      <input
-        ref={file}
-        data-testid="file-input"
-        type="file"
-        className="hidden"
-        accept={[...IMPORT_EXTENSIONS, '.json'].join(',')}
-        onChange={(e) => {
-          const selected = e.target.files?.[0];
-          e.target.value = '';
-          if (selected) void actions.openFile(selected);
-        }}
+export function Toolbar() {
+  const { name, rename, undo, redo, past, future } = useDocument();
+  const isAdvanced = useLook((s) => s.advanced);
+
+  return (
+    <header className="ui-top ts-top">
+      <HomeButton />
+      <div className="ts-name">
+        <Field label="Design name" value={name} onCommit={(v) => v.trim() && rename(v.trim())} />
+      </div>
+      <Group>
+        <IconButton icon="undo" label="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo} />
+        <IconButton icon="redo" label="Redo (Ctrl+Y)" disabled={!future.length} onClick={redo} />
+      </Group>
+      {!isAdvanced && <Tools />}
+      <span className="ts-spring" />
+      <Segmented
+        label="How much to show"
+        options={LEVELS}
+        value={isAdvanced ? 'advanced' : 'basic'}
+        onChange={(level) => actions.setAdvanced(level === 'advanced')}
       />
-      <Tool icon={Save} label="Save project file" onClick={() => actions.saveProjectFile()} />
-      <label className="flex items-center gap-1">
-        <Download size={18} className="text-slate-500" />
-        <select
-          aria-label="Export"
-          className="input"
-          value=""
-          onChange={(e) => void actions.exportAs(e.target.value as ExportFormat)}
+      <Group>
+        <OpenButton label="Import a model or open a design" accept={[...IMPORT_EXTENSIONS, '.json']} />
+        <IconButton icon="save" label="Save a copy as a file" onClick={() => saveProjectFile()} />
+        <MenuButton
+          label="Export"
+          items={FORMATS.map(({ format, label, hint }) => ({ label, hint, run: () => void exportAs(format) }))}
         >
-          <option value="" disabled>Export…</option>
-          <option value="stl">STL</option>
-          <option value="obj">OBJ</option>
-          <option value="3mf">3MF</option>
-          <option value="glb">GLB</option>
-        </select>
-      </label>
+          <Icon name="download" />
+          Export
+        </MenuButton>
+        <IconButton icon="cog" label="Settings" onClick={() => void showSettings()} />
+      </Group>
+      {isAdvanced && (
+        <div className="ts-tool-row">
+          <Group>
+            <ShapeTools />
+          </Group>
+          <Tools />
+        </div>
+      )}
     </header>
   );
 }

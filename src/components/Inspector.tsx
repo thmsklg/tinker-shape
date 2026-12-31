@@ -1,230 +1,225 @@
-import { useState } from 'react';
-import { align, setText, updateNode, updateSelection } from '../app/actions';
-import {
-  DEFAULT_BEVEL_STEPS, hasFreeformEdges, maxBevel, maxBevelSteps,
-} from '../document/bevel';
+import { useId } from 'react';
+import { align, setText, updateBody, updateSelection } from '../app/actions';
+import { findBody, parentOf } from '../document/features';
 import type { AlignMode } from '../document/operations';
-import type { ShapeNode, Vec3 } from '../document/types';
+import type { Body, Vec3 } from '../document/types';
+import { Field, NumberField, Section, Segmented, Slider } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
-import { NumberField } from './NumberField';
-import { PropertySlider } from './PropertySlider';
+import { EdgeSettings } from './EdgeSettings';
 
-const SWATCHES = ['#e5484d', '#f28c28', '#f5d90a', '#30a46c', '#2e8fe0', '#8e5bd9', '#9aa4b2', '#2b2f36'];
+/** Colours to give shapes, not colours of the interface. */
+const SHAPE_COLOURS = ['#e5484d', '#f28c28', '#f5d90a', '#30a46c', '#2e8fe0', '#8e5bd9', '#9aa4b2', '#2b2f36'];
 const AXES = ['X', 'Y', 'Z'] as const;
 const SIZE_LABELS = ['Width', 'Depth', 'Height'];
+const ALIGN_LABELS: [AlignMode, string][] = [['min', 'Low'], ['center', 'Middle'], ['max', 'High']];
+const KIND_OPTIONS = [
+  { value: 'solid', label: 'Solid' },
+  { value: 'hole', label: 'Hole' },
+];
+const SMALLEST_SIZE = 0.01;
+/** Flat sides a round shape gets when it stops being round, and the most that can be chosen. */
+const FIRST_SIDES = 6;
+const MOST_SIDES = 64;
+/** The largest ring the radius slider reaches; a larger one can be typed as its width (mm). */
+const MOST_RADIUS = 100;
 
-function VectorFields({ node, field, labels, min }: {
-  node: ShapeNode;
+const HELP = [
+  'Click a shape to change it. Shift+click selects several.',
+  'Drag empty space to turn the view, drag with the wheel pressed to move it, and scroll to zoom.',
+  'Click a size beside a shape to type a new one.',
+];
+
+function VectorFields({ body, field, labels, min }: {
+  body: Body;
   field: 'position' | 'rotation' | 'size';
   labels: readonly string[];
   min?: number;
 }) {
-  return labels.map((label, i) => (
-    <NumberField
-      key={`${node.id}-${field}-${i}`}
-      label={label}
-      min={min}
-      value={node[field][i]}
-      onCommit={(v) => {
-        const next = [...node[field]] as Vec3;
-        next[i] = v;
-        updateNode(node.id, { [field]: next });
-      }}
-    />
-  ));
-}
-
-function TextField({ node }: { node: Extract<ShapeNode, { kind: 'text' }> }) {
-  const [draft, setDraft] = useState<string>();
-  const commit = () => {
-    if (draft !== undefined && draft !== node.text) void setText(node.id, draft);
-    setDraft(undefined);
-  };
   return (
-    <input
-      aria-label="Text"
-      className="input w-full"
-      maxLength={60}
-      value={draft ?? node.text}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === 'Enter' && commit()}
-    />
-  );
-}
-
-function ShapeOptions({ node }: { node: ShapeNode }) {
-  // Changes from one drag of a slider merge into a single undo step.
-  const set = (patch: Partial<ShapeNode>) =>
-    updateNode(node.id, patch, `${node.id}-${Object.keys(patch).join()}`);
-  const bevelLimit = Math.floor(maxBevel(node) * 10) / 10;
-  const live = !hasFreeformEdges(node);
-
-  return (
-    <div key={node.id} className="space-y-1">
-      {node.kind === 'text' && <TextField node={node} />}
-      {node.kind === 'ring' && (
-        <>
-          <PropertySlider
-            label="Radius"
-            min={1}
-            max={Math.max(100, node.size[0] / 2)}
-            step={0.5}
-            value={node.size[0] / 2}
-            onCommit={(r) => set({ size: [2 * r, 2 * r, node.size[2]] })}
+    <div className="ts-fields">
+      {labels.map((label, i) => (
+        <label key={label}>
+          {label}
+          <NumberField
+            label={label}
+            min={min}
+            value={body[field][i]}
+            onCommit={(v) => {
+              const next = [...body[field]] as Vec3;
+              next[i] = v;
+              void updateBody(body.id, { [field]: next });
+            }}
           />
-          <PropertySlider
-            label="Wall"
-            min={0.1}
-            max={Math.floor((Math.min(node.size[0], node.size[1]) / 2 - 0.01) * 10) / 10}
-            step={0.1}
-            value={node.thickness}
-            onCommit={(thickness) => set({ thickness })}
-          />
-        </>
-      )}
-      {(node.kind === 'cylinder' || node.kind === 'cone' || node.kind === 'ring') && (
-        <PropertySlider
-          label={node.kind === 'ring' ? 'Resolution' : 'Sides'}
-          min={3}
-          max={256}
-          value={node.sides}
-          onCommit={(sides) => set({ sides })}
-        />
-      )}
-      {node.kind === 'cone' && (
-        <PropertySlider
-          label="Top %"
-          min={0}
-          max={100}
-          value={node.topRatio * 100}
-          onCommit={(v) => set({ topRatio: v / 100 })}
-        />
-      )}
-      {node.kind !== 'sphere' && (
-        <>
-          <PropertySlider
-            label="Bevel"
-            min={0}
-            max={bevelLimit}
-            step={0.1}
-            live={live}
-            value={Math.min(node.bevel ?? 0, bevelLimit)}
-            onCommit={(bevel) => set({ bevel })}
-          />
-          {!!node.bevel && (
-            <PropertySlider
-              label="Roundness"
-              min={1}
-              max={maxBevelSteps(node)}
-              live={live}
-              value={Math.min(node.bevelSteps ?? DEFAULT_BEVEL_STEPS, maxBevelSteps(node))}
-              onCommit={(bevelSteps) => set({ bevelSteps })}
-            />
-          )}
-        </>
-      )}
+        </label>
+      ))}
     </div>
   );
 }
 
-export function Inspector() {
-  const nodes = useDocument((s) => s.doc.nodes);
-  const selection = useEditor((s) => s.selection);
-  const selected = nodes.filter((n) => selection.includes(n.id));
-  const node = selected.length === 1 ? selected[0] : undefined;
-
+function RoundSwitch({ sides, onChange }: { sides?: number; onChange(sides?: number): void }) {
+  const id = useId();
   return (
-    <aside data-testid="inspector" className="w-60 shrink-0 space-y-4 overflow-y-auto border-l border-slate-200 bg-white p-3">
-      {!selected.length && (
-        <div className="space-y-2 text-xs text-slate-500">
-          <h2 className="heading">Properties</h2>
-          <p>Select a shape to edit it. Shift+click selects several.</p>
-          <p>Right-drag orbits, middle-drag pans, the wheel zooms.</p>
-          <p>Click a size label next to a shape to type a new value.</p>
-          <p>Keys: T move, R rotate, W workplane, M ruler, H hole, D place on ground, F mirror, L align, arrows nudge.</p>
+    <>
+      <div className="ts-row">
+        <label htmlFor={id}>Truly round</label>
+        <input
+          id={id}
+          type="checkbox"
+          role="switch"
+          className="switch"
+          checked={sides === undefined}
+          onChange={(e) => onChange(e.target.checked ? undefined : FIRST_SIDES)}
+        />
+      </div>
+      {sides !== undefined && (
+        <div className="ts-slider">
+          <span>Sides</span>
+          <Slider label="Sides" min={3} max={MOST_SIDES} value={sides} onChange={onChange} />
         </div>
       )}
+    </>
+  );
+}
 
-      {selected.length > 0 && (
+/** What only this kind of shape has. */
+function ShapeOptions({ body }: { body: Body }) {
+  // Changes from one drag of a slider merge into a single undo step.
+  const set = (patch: Partial<Body>) =>
+    void updateBody(body.id, patch, `${body.id}-${Object.keys(patch).join()}`);
+  const wallMax = Math.min(body.size[0], body.size[1]) / 2 - 0.1;
+
+  return (
+    <>
+      {body.kind === 'text' && (
+        <Field label="Text" maxLength={60} value={body.text} onCommit={(text) => void setText(body.id, text)} />
+      )}
+      {body.kind === 'ring' && (
         <>
-          <section className="space-y-2">
-            <h2 className="heading">{node ? node.name : `${selected.length} shapes`}</h2>
-            <div className="grid grid-cols-2 gap-1">
-              <button
-                className={`btn ${selected.every((n) => !n.hole) ? 'btn-active' : ''}`}
-                onClick={() => updateSelection({ hole: false })}
-              >
-                Solid
-              </button>
-              <button
-                className={`btn ${selected.every((n) => n.hole) ? 'btn-active' : ''}`}
-                onClick={() => updateSelection({ hole: true })}
-              >
-                Hole
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {SWATCHES.map((color) => (
-                <button
-                  key={color}
-                  aria-label={`Colour ${color}`}
-                  className="size-6 cursor-pointer rounded border border-black/10"
-                  style={{ background: color }}
-                  onClick={() => updateSelection({ color, hole: false })}
-                />
-              ))}
-              <input
-                aria-label="Custom colour"
-                type="color"
-                className="size-6 cursor-pointer"
-                value={selected[0].color}
-                onChange={(e) => updateSelection({ color: e.target.value, hole: false }, 'color')}
-              />
-            </div>
-          </section>
-
-          {node && (
-            <>
-              <section className="space-y-1">
-                <h3 className="heading">Dimensions (mm)</h3>
-                <VectorFields node={node} field="size" labels={SIZE_LABELS} min={0.01} />
-                <ShapeOptions node={node} />
-              </section>
-              <section className="space-y-1">
-                <h3 className="heading">Position (centre)</h3>
-                <VectorFields node={node} field="position" labels={AXES} />
-              </section>
-              <section className="space-y-1">
-                <h3 className="heading">Rotation (°)</h3>
-                <VectorFields node={node} field="rotation" labels={AXES} />
-              </section>
-            </>
-          )}
-
-          {selected.length > 1 && (
-            <section className="space-y-1">
-              <h3 className="heading">Align</h3>
-              {AXES.map((axis, i) => (
-                <div key={axis} className="grid grid-cols-[1rem_1fr_1fr_1fr] items-center gap-1 text-xs">
-                  <span className="text-slate-500">{axis}</span>
-                  {(['min', 'center', 'max'] as AlignMode[]).map((mode) => (
-                    <button
-                      key={mode}
-                      aria-label={`Align ${axis} ${mode}`}
-                      className="btn"
-                      onClick={() => void align(i as 0 | 1 | 2, mode)}
-                    >
-                      {mode === 'center' ? 'Mid' : mode === 'min' ? 'Min' : 'Max'}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </section>
-          )}
+          <div className="ts-slider">
+            <span>Radius</span>
+            <Slider label="Radius" min={1} max={Math.max(MOST_RADIUS, body.size[0] / 2)} step={0.5} value={body.size[0] / 2} onChange={(r) => set({ size: [2 * r, 2 * r, body.size[2]] })} />
+          </div>
+          <div className="ts-slider">
+            <span>Wall</span>
+            <Slider label="Wall" min={0.1} max={Math.max(wallMax, 0.1)} step={0.1} value={body.thickness} onChange={(thickness) => set({ thickness })} />
+          </div>
         </>
       )}
-    </aside>
+      {body.kind === 'cone' && (
+        <div className="ts-slider">
+          <span>Top %</span>
+          <Slider label="Top %" min={0} max={100} value={body.topRatio * 100} onChange={(v) => set({ topRatio: v / 100 })} />
+        </div>
+      )}
+      {(body.kind === 'cylinder' || body.kind === 'cone' || body.kind === 'ring') && (
+        <RoundSwitch sides={body.sides} onChange={(sides) => set({ sides })} />
+      )}
+    </>
+  );
+}
+
+function Look({ bodies }: { bodies: Body[] }) {
+  const isHole = bodies.every((b) => b.hole);
+  const isMixed = !isHole && bodies.some((b) => b.hole);
+  return (
+    <>
+      <Segmented
+        label="Solid or hole"
+        options={KIND_OPTIONS}
+        value={isMixed ? '' : isHole ? 'hole' : 'solid'}
+        onChange={(v) => updateSelection({ hole: v === 'hole' })}
+      />
+      <div className="swatches ts-colours">
+        {SHAPE_COLOURS.map((color) => (
+          <button
+            key={color}
+            type="button"
+            title={color}
+            aria-label={`Colour ${color}`}
+            className={bodies.every((b) => b.color === color) ? 'swatch on' : 'swatch'}
+            style={{ '--c': color } as React.CSSProperties}
+            onClick={() => updateSelection({ color, hole: false })}
+          />
+        ))}
+        <label className="swatch custom" title="Any colour">
+          <input
+            aria-label="Any colour"
+            type="color"
+            value={bodies[0].color}
+            onChange={(e) => updateSelection({ color: e.target.value, hole: false }, 'color')}
+          />
+        </label>
+      </div>
+    </>
+  );
+}
+
+const AlignButtons = () => (
+  <Section title="Line up">
+    {AXES.map((axis, i) => (
+      <div key={axis} className="ts-align-row">
+        <span>{axis}</span>
+        {ALIGN_LABELS.map(([mode, label]) => (
+          <button key={mode} aria-label={`Align ${axis} ${mode}`} onClick={() => void align(i as 0 | 1 | 2, mode)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    ))}
+  </Section>
+);
+
+/** The name of the selected shape, to be changed, or how many are selected. */
+export function SelectionTitle() {
+  const doc = useDocument((s) => s.doc);
+  const bodies = useEditor((s) => s.selection).flatMap((id) => findBody(doc, id) ?? []);
+  if (bodies.length !== 1) return <h2>{bodies.length} shapes</h2>;
+  const [body] = bodies;
+  const rename = (name: string) => name.trim() && void updateBody(body.id, { name: name.trim() });
+  return <Field key={body.id} label="Name" value={body.name} onCommit={rename} />;
+}
+
+/** The settings of whatever is selected. Where they are shown depends on the mode. */
+export function Inspector() {
+  const doc = useDocument((s) => s.doc);
+  const selection = useEditor((s) => s.selection);
+  const bodies = selection.flatMap((id) => findBody(doc, id) ?? []);
+  const body = bodies.length === 1 ? bodies[0] : undefined;
+  const group = body && parentOf(doc, body.id);
+
+  return (
+    <>
+        {!bodies.length && (
+          <>
+            <h3>Properties</h3>
+            {HELP.map((text) => (
+              <p key={text} className="hint">{text}</p>
+            ))}
+          </>
+        )}
+        {bodies.length > 0 && <Look bodies={bodies} />}
+        {bodies.length > 1 && <AlignButtons />}
+        {body && (
+          // A new body gets new fields, so nothing half-typed moves over to it.
+          <div key={body.id} className="ts-sections">
+            <Section title="Size (mm)">
+              <VectorFields body={body} field="size" labels={SIZE_LABELS} min={SMALLEST_SIZE} />
+              <ShapeOptions body={body} />
+            </Section>
+            {body.kind !== 'sphere' && (
+              <Section title="Edges (mm)">
+                <EdgeSettings doc={doc} body={body} />
+              </Section>
+            )}
+            <Section title={group ? `Position in ${group.name}` : 'Position (mm)'}>
+              <VectorFields body={body} field="position" labels={AXES} />
+            </Section>
+            <Section title="Rotation (°)">
+              <VectorFields body={body} field="rotation" labels={AXES} />
+            </Section>
+          </div>
+        )}
+    </>
   );
 }

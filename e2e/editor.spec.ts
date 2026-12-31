@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { exportAs, HOME, NEW, nextFrame } from './app';
 
 const errors: string[] = [];
 
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/');
-  await page.getByRole('button', { name: 'New workspace' }).click();
+  await page.getByRole('button', NEW).click();
   await expect(count(page)).toHaveText('0 objects');
 });
 
@@ -17,9 +18,11 @@ test.afterEach(() => expect(errors).toEqual([]));
 const count = (page: Page) => page.getByTestId('object-count');
 const inspector = (page: Page) => page.getByTestId('inspector');
 const field = (page: Page, label: string, nth = 0) =>
-  inspector(page).locator('label', { hasText: label }).nth(nth).locator('input');
+  inspector(page).getByRole('textbox', { name: label, exact: true }).nth(nth);
+const advanced = (page: Page) => page.getByRole('radio', { name: 'Advanced' }).click();
+const features = (page: Page) => page.getByTestId('feature-list');
 const shape = (page: Page, name: string) =>
-  page.locator('aside').first().getByRole('button', { name });
+  page.locator('.ts-shapes, .ts-tool-row').getByRole('button', { name, exact: true });
 
 async function setField(page: Page, label: string, value: number, nth = 0) {
   await field(page, label, nth).fill(String(value));
@@ -27,9 +30,7 @@ async function setField(page: Page, label: string, value: number, nth = 0) {
 }
 
 async function exportSTL(page: Page): Promise<number> {
-  const download = page.waitForEvent('download');
-  await page.getByLabel('Export', { exact: true }).selectOption('stl');
-  return (await readFile(await (await download).path())).readUInt32LE(80);
+  return (await readFile(await (await exportAs(page, 'STL')).path())).readUInt32LE(80);
 }
 
 test('build a plate with a hole, undo, export and reload', async ({ page }) => {
@@ -42,11 +43,11 @@ test('build a plate with a hole, undo, export and reload', async ({ page }) => {
   await shape(page, 'Cylinder').click();
   await expect(count(page)).toHaveText('2 objects');
   await setField(page, 'X', 0);
-  await inspector(page).getByRole('button', { name: 'Hole' }).click();
+  await inspector(page).getByRole('radio', { name: 'Hole' }).click();
   await page.screenshot({ path: 'test-results/before-group.png' });
 
   await page.keyboard.press('Control+a');
-  await page.getByRole('button', { name: 'Group', exact: true }).click();
+  await page.getByRole('button', { name: /^Group:/ }).click();
   await expect(count(page)).toHaveText('1 object');
   await expect(field(page, 'Width')).toHaveValue('40');
   await page.screenshot({ path: 'test-results/grouped.png' });
@@ -76,7 +77,7 @@ test('drag a shape in, move it with the mouse, and use text and import', async (
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
 
   // The box stands on the drop point. Grab the lower part of its body.
-  const grab = { x: box.x + centre.x - 25, y: box.y + centre.y + 5 };
+  const grab = { x: box.x + centre.x - 25, y: box.y + centre.y - 20 };
   await page.mouse.move(grab.x, grab.y);
   await page.mouse.down();
   await page.mouse.move(grab.x + 120, grab.y, { steps: 8 });
@@ -85,16 +86,14 @@ test('drag a shape in, move it with the mouse, and use text and import', async (
   await expect(field(page, 'Z')).toHaveValue('10');
 
   await shape(page, 'Text').click();
-  await inspector(page).getByLabel('Text').fill('Hallo');
-  await inspector(page).getByLabel('Text').press('Enter');
+  await field(page, 'Text').fill('Hallo');
+  await field(page, 'Text').press('Enter');
   await shape(page, 'Sphere').click();
   await shape(page, 'Cone').click();
   await expect(count(page)).toHaveText('4 objects');
   await page.screenshot({ path: 'test-results/shapes.png' });
 
-  const download = page.waitForEvent('download');
-  await page.getByLabel('Export', { exact: true }).selectOption('3mf');
-  const file = await (await download).path();
+  const file = await (await exportAs(page, '3MF')).path();
   await page.getByTestId('file-input').setInputFiles({
     name: 'again.3mf',
     mimeType: 'model/3mf',
@@ -105,7 +104,7 @@ test('drag a shape in, move it with the mouse, and use text and import', async (
   await expect(page.getByRole('status')).toHaveText('Imported 1 object(s)');
 });
 
-test('ruler and switching workspaces', async ({ page }) => {
+test('ruler and switching designs', async ({ page }) => {
   await shape(page, 'Box').click();
   await page.getByRole('button', { name: 'Top' }).click();
   await page.keyboard.press('m');
@@ -116,9 +115,9 @@ test('ruler and switching workspaces', async ({ page }) => {
   await page.screenshot({ path: 'test-results/ruler.png' });
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Home' }).click();
-  await page.getByRole('button', { name: 'Thinker CAD' }).click();
-  await page.getByRole('button', { name: 'New workspace' }).click();
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', HOME).click();
+  await page.getByRole('button', NEW).click();
   await expect(count(page)).toHaveText('0 objects');
   await page.goBack();
   await page.getByRole('listitem').filter({ hasText: '1 object' }).getByRole('button', { name: /^Open/ }).click();
@@ -154,6 +153,7 @@ test('resize with the knobs and place on the ground', async ({ page }) => {
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
 
   const drag = async (knob: string, dx: number, dy: number) => {
+    await nextFrame(page);
     const at = (await page.getByTestId(`knob-${knob}`).boundingBox())!;
     const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
     await page.mouse.move(x, y);
@@ -215,7 +215,7 @@ test('resize with the knobs and place on the ground', async ({ page }) => {
 test('mirror mode flips the selection with an arrow per axis', async ({ page }) => {
   await shape(page, 'Box').click();
   await setField(page, 'X', 30, 1);
-  await page.getByRole('button', { name: 'Mirror', exact: true }).click();
+  await page.getByRole('button', { name: /^Mirror \(/ }).click();
   await expect(page.getByRole('button', { name: /^Mirror [XYZ]$/ })).toHaveCount(3);
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
   await page.screenshot({ path: 'test-results/mirror.png' });
@@ -236,7 +236,7 @@ test('align mode lines shapes up on every axis', async ({ page }) => {
   await shape(page, 'Sphere').click();
   await setField(page, 'Y', 30);
   await setField(page, 'Z', 40);
-  await page.getByRole('button', { name: 'Align', exact: true }).click();
+  await page.getByRole('button', { name: /^Align \(/ }).click();
   const dot = (name: string) => page.getByRole('button', { name, exact: true });
   await expect(dot('Align left')).toBeHidden();
   await page.keyboard.press('Control+a');
@@ -255,10 +255,10 @@ test('align mode lines shapes up on every axis', async ({ page }) => {
     page.evaluate(
       () =>
         new Promise<{ position: number[]; size: number[] }[]>((resolve) => {
-          indexedDB.open('thinker-cad').onsuccess = (e) => {
+          indexedDB.open('tinker-shape').onsuccess = (e) => {
             const db = (e.target as IDBOpenDBRequest).result;
             db.transaction('projects').objectStore('projects').getAll().onsuccess = (r) =>
-              resolve((r.target as IDBRequest).result[0].doc.nodes);
+              resolve((r.target as IDBRequest).result[0].doc.features);
           };
         }),
     );
@@ -271,57 +271,58 @@ test('align mode lines shapes up on every axis', async ({ page }) => {
   }
 });
 
-test('the start page previews, renames and deletes workspaces', async ({ page }) => {
+test('the start page previews, renames and deletes designs', async ({ page }) => {
   await shape(page, 'Box').click();
   await shape(page, 'Sphere').click();
   // Leave at once: the change still waiting for autosave must not be lost.
-  await page.getByRole('button', { name: 'Thinker CAD' }).click();
+  await page.getByRole('button', HOME).click();
   const card = page.getByRole('listitem');
   await expect(card).toContainText('2 objects');
   await expect(card.getByRole('img', { name: /^Preview of/ })).toBeVisible();
 
   await card.getByRole('button', { name: /^Rename/ }).click();
-  await page.getByLabel('Workspace name').fill('Robot');
-  await page.getByLabel('Workspace name').press('Enter');
+  await card.getByRole('textbox', { name: 'Name' }).fill('Robot');
+  await card.getByRole('textbox', { name: 'Name' }).press('Enter');
   await expect(card.getByRole('heading')).toHaveText('Robot');
 
-  // Sharing downloads the workspace in a form the editor can open again.
+  // A saved file can be opened again, as another design.
   const download = page.waitForEvent('download');
-  await card.getByRole('button', { name: 'Share Robot' }).click();
+  await card.getByRole('button', { name: 'Save Robot as a file' }).click();
   const shared = await download;
-  expect(shared.suggestedFilename()).toBe('Robot.tcad.json');
+  expect(shared.suggestedFilename()).toBe('Robot.tshape.json');
   const json = JSON.parse(await readFile(await shared.path(), 'utf8'));
-  expect([json.format, json.name, json.nodes.length]).toEqual(['thinker-cad', 'Robot', 2]);
+  expect([json.format, json.name, json.features.length]).toEqual(['tinker-shape', 'Robot', 2]);
 
-  await page.getByRole('button', { name: 'New workspace' }).click();
+  await page.getByRole('button', NEW).click();
   await expect(count(page)).toHaveText('0 objects');
-  await page.getByRole('button', { name: 'Thinker CAD' }).click();
+  await page.getByRole('button', HOME).click();
   await expect(card).toHaveCount(2);
   await page.reload();
   await expect(card.getByRole('img', { name: 'Preview of Robot' })).toBeVisible();
   await page.screenshot({ path: 'test-results/start-page.png' });
 
-  // Cancelling keeps the workspace; confirming removes it for good.
+  // Cancelling keeps the design; confirming removes it for good.
   const remove = page.getByRole('button', { name: 'Delete Untitled design' });
-  page.once('dialog', (d) => void d.dismiss());
+  const dialog = page.getByRole('dialog');
   await remove.click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(card).toHaveCount(2);
-  page.once('dialog', (d) => void d.accept());
   await remove.click();
+  await dialog.getByRole('button', { name: 'Delete' }).click();
   await expect(card).toHaveCount(1);
   await page.reload();
   await expect(card).toHaveCount(1);
 
-  // Merely looking at a workspace, even twice in a row, does not change when it was last edited.
-  const edited = await card.locator('p').textContent();
+  // Merely looking at a design, even twice in a row, does not change when it was last edited.
+  const edited = await card.locator('.ts-about .hint').textContent();
   await page.waitForTimeout(1100);
   for (let visit = 0; visit < 2; visit++) {
     await page.getByRole('button', { name: 'Open Robot' }).click();
     await expect(count(page)).toHaveText('2 objects');
-    await expect(page.getByLabel('Project name')).toHaveValue('Robot');
+    await expect(page.getByLabel('Design name')).toHaveValue('Robot');
     await page.waitForTimeout(700);
-    await page.getByRole('button', { name: 'Thinker CAD' }).click();
-    await expect(card.locator('p')).toHaveText(edited!);
+    await page.getByRole('button', HOME).click();
+    await expect(card.locator('.ts-about .hint')).toHaveText(edited!);
   }
 });
 
@@ -376,36 +377,158 @@ test('a selected shape shows its sizes', async ({ page }) => {
   await expect(page.getByTestId('dimension-width')).toBeHidden();
 });
 
-test('ring and bevel are set with sliders or typed numbers', async ({ page }) => {
+test('rings and edges are set with sliders or typed numbers', async ({ page }) => {
+  await advanced(page);
   await shape(page, 'Ring').click();
-  const input = (name: string) => inspector(page).getByRole('textbox', { name, exact: true });
   const slider = (name: string) => inspector(page).getByRole('slider', { name: `${name} slider` });
   const type = async (name: string, value: string) => {
-    await input(name).fill(value);
-    await input(name).press('Enter');
+    await field(page, name).fill(value);
+    await field(page, name).press('Enter');
   };
 
   await type('Radius', '25');
   await expect(field(page, 'Width')).toHaveValue('50');
   await type('Wall', '8');
-  await slider('Resolution').fill('6');
-  await expect(input('Resolution')).toHaveValue('6');
-  await type('Resolution', '48');
-  await expect(slider('Resolution')).toHaveValue('48');
+  await expect(slider('Wall')).toHaveValue('8');
 
-  await type('Bevel', '1,5');
-  await expect(slider('Bevel')).toHaveValue('1.5');
-  await slider('Roundness').fill('1');
-  await expect(input('Roundness')).toHaveValue('1');
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
-  await page.screenshot({ path: 'test-results/ring.png' });
+  // Truly round until it is given flat sides.
+  await expect(field(page, 'Sides')).toBeHidden();
+  await inspector(page).getByRole('switch', { name: 'Truly round' }).click();
+  await slider('Sides').fill('8');
+  await expect(field(page, 'Sides')).toHaveValue('8');
 
-  // Text goes through the slow method, which still has to arrive.
-  await shape(page, 'Text').click();
-  await type('Bevel', '0.3');
-  await expect(page.getByRole('status')).toHaveText('', { timeout: 20000 });
+  await type('All edges', '1,5');
+  await expect(slider('All edges')).toHaveValue('1.5');
+  await expect(features(page)).toContainText('Rounded edges1.5 mm');
+  await inspector(page).getByRole('radio', { name: 'Chamfer' }).click();
+  await expect(features(page)).toContainText('Chamfered edges1.5 mm');
+  await type('All edges', '0');
+  await expect(features(page)).not.toContainText('edges');
+  await expect(page.getByRole('status')).toHaveText('');
+});
+
+test('picked edges stay rounded when a part of the group changes', async ({ page }) => {
+  await advanced(page);
   await shape(page, 'Box').click();
-  await type('Bevel', '4');
+  await setField(page, 'Width', 60);
+  await setField(page, 'Depth', 40);
+  await shape(page, 'Cylinder').click();
+  await setField(page, 'X', 0);
+  await inspector(page).getByRole('radio', { name: 'Hole' }).click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+g');
+  await expect(count(page)).toHaveText('1 object');
   await expect(page.getByTestId('save-state')).toHaveText('Saved');
-  await page.screenshot({ path: 'test-results/bevel.png' });
+
+  // From above, the near edge of the top runs along the lower knobs.
+  await page.getByRole('button', { name: 'Top', exact: true }).click();
+  await nextFrame(page);
+  const [left, right] = await Promise.all(
+    ['-1,-1,-1', '1,-1,-1'].map((knob) => page.getByTestId(`knob-${knob}`).boundingBox()),
+  );
+  const y = left!.y + left!.height / 2;
+  const quarter = left!.x + (right!.x - left!.x) / 4;
+  await page.keyboard.press('e');
+  await page.mouse.click(quarter, y + 3);
+  await expect(page.getByTestId('edge-picking')).toContainText('1 edge picked');
+  await page.getByRole('button', { name: 'Round', exact: true }).click();
+  await expect(page.getByTestId('edge-feature')).toContainText('1 edge');
+  await setField(page, 'Edge size', 3);
+  await expect(features(page)).toContainText('Rounded edges3 mm');
+
+  // The box is still there to be changed, and the group and its edge follow.
+  await features(page).getByRole('button', { name: 'Box' }).click();
+  await setField(page, 'Width', 90);
+  await features(page).getByRole('button', { name: 'Group' }).click();
+  await expect(field(page, 'Width')).toHaveValue('90');
+  await expect(features(page).locator('.ts-problem')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/edges.png' });
+
+  // STEP keeps the true surfaces: six flat faces, the hole and the rounded edge.
+  const step = await readFile(await (await exportAs(page, 'STEP')).path(), 'utf8');
+  expect(step.match(/ADVANCED_FACE/g)).toHaveLength(8);
+  expect(step).toContain('CYLINDRICAL_SURFACE');
+
+  // An edge that is gone is reported and left out; it comes back with the edge.
+  await features(page).getByRole('button', { name: 'Rounded edges' }).click();
+  await setField(page, 'Edge size', 9.9);
+  await features(page).getByRole('button', { name: 'Box' }).click();
+  await setField(page, 'Height', 5);
+  await expect(features(page).locator('.ts-problem')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(features(page).locator('.ts-problem')).toHaveCount(0);
+});
+
+test('the look is chosen in the settings and kept', async ({ page }) => {
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Light' }).click();
+  await dialog.getByRole('button', { name: 'Violet' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('Basic leaves out the CAD tools, and switching keeps the design', async ({ page }) => {
+  await shape(page, 'Box').click();
+  const pick = page.getByRole('button', { name: 'Round edges (E)' });
+  await expect(features(page)).toBeHidden();
+  await expect(pick).toBeHidden();
+  await setField(page, 'All edges', 3);
+
+  await advanced(page);
+  await expect(features(page)).toContainText('Rounded edges3 mm');
+  await pick.click();
+  await expect(page.getByTestId('edge-picking')).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Basic' }).click();
+  await expect(features(page)).toBeHidden();
+  await expect(page.getByTestId('edge-picking')).toBeHidden();
+  await expect(field(page, 'All edges')).toHaveValue('3');
+  await page.keyboard.press('e');
+  await expect(page.getByRole('status')).toHaveText('');
+});
+
+test('Advanced lists planes, features and parts, and opens each in a dialog', async ({ page }) => {
+  await advanced(page);
+  await expect(inspector(page)).toBeHidden();
+
+  // A shape added while the front plane is chosen stands out of that plane, towards the viewer.
+  await features(page).getByRole('button', { name: 'Front plane' }).click();
+  await shape(page, 'Cylinder').click();
+  await expect(field(page, 'Y')).toHaveValue('-10');
+  await expect(field(page, 'Name')).toHaveValue('Cylinder');
+  await expect(page.getByTestId('parts')).toContainText('Cylinder');
+
+  await setField(page, 'All edges', 2);
+  await features(page).getByRole('button', { name: 'Rounded edges' }).click();
+  await expect(page.getByTestId('edge-feature')).toContainText('All edges of Cylinder');
+  await page.screenshot({ path: 'test-results/advanced.png' });
+
+  // Delete removes the open feature, not the part it belongs to.
+  await page.keyboard.press('Delete');
+  await expect(features(page)).not.toContainText('Rounded edges');
+  await expect(count(page)).toHaveText('1 object');
+
+  await inspector(page).getByRole('button', { name: 'Done' }).click();
+  await expect(inspector(page)).toBeHidden();
+});
+
+test('the view cube shows the side that is clicked', async ({ page }) => {
+  await shape(page, 'Box').click();
+  const depth = page.getByTestId('dimension-depth');
+  const width = page.getByTestId('dimension-width');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+  // Seen end-on, a size has no length to show.
+  await button('Front').click();
+  await expect(depth).toBeHidden();
+  await expect(width).toBeVisible();
+  await button('Home').click();
+  await expect(depth).toBeVisible();
+  await button('Right').click();
+  await expect(width).toBeHidden();
+  await expect(depth).toBeVisible();
 });

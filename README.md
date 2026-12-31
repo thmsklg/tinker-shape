@@ -1,71 +1,141 @@
-# Thinker CAD
+<div align="center">
 
-A local, Tinkercad-style 3D modelling editor that runs in the browser.
+<img src="public/icon.svg" width="72" alt="">
 
-## Getting started
+# TinkerShape
+
+**As easy as Tinkercad, as exact as Onshape, and all on your own computer.**
+
+[![CI](https://github.com/thmsklg/tinker-shape/actions/workflows/ci.yml/badge.svg)](https://github.com/thmsklg/tinker-shape/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-6db25a)](LICENSE)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/advanced-dark.png">
+  <img src="docs/images/advanced-light.png" alt="A bearing bracket in Advanced mode, with its feature list, the settings of the open feature and the view cube">
+</picture>
+
+</div>
+
+TinkerShape is an open-source CAD app that runs in your browser and keeps your designs on your computer. No account, no cloud.
+Start by dragging shapes together, and switch to the full tools when a design needs them. It is one app and one file: nothing is
+converted, and you can switch back at any time.
+
+## Two ways to work
+
+### Basic: drag, drop, done
+
+Shapes, holes and groups. Pull a shape in, drag its knobs or type a size, turn it into a hole, group.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/basic-dark.png">
+  <img src="docs/images/basic-light.png" alt="A robot built from simple shapes in Basic mode">
+</picture>
+
+### Advanced: a design you can still change tomorrow
+
+Every step stays in the feature list. Open one, change a number, and everything after it follows: widen a plate inside a finished
+group and its rounded corners move along. If a step no longer fits, it is marked and explained, never silently guessed.
+
+## What it does today
+
+- **Exact geometry.** Curves are real curves, not strips of triangles, thanks to the OpenCascade kernel.
+- **Shapes:** box, cylinder, sphere, cone, ring and text, solid or as a hole.
+- **Combine:** group, subtract, intersect, and ungroup again whenever you like.
+- **Rounded and chamfered edges,** all at once or picked one by one.
+- **Arrange:** move, rotate, mirror, align, place on the ground, workplane on any face, ruler, snapping.
+- **Export** to STEP, STL, 3MF, OBJ and GLB. **Import** STL, 3MF, OBJ and GLB.
+- **Undo, autosave and previews,** in light, dark or black, with the accent colour you like.
+
+## What comes next
+
+TinkerShape is young. These are planned and **not there yet**:
+
+1. Sketches with constraints and dimensions
+2. Extrude and revolve, also from a face
+3. Shell and draft, sweep and loft, patterns
+4. Rolling back and reordering the feature list, variables
+5. Assemblies and drawings
+
+## Get started
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
+**Ready to run:** download the zip from [Releases](https://github.com/thmsklg/tinker-shape/releases), unpack it, and start
+`start.cmd` (Windows) or `./start.sh` (macOS, Linux). Then open http://localhost:8080.
+
+**From the source:**
+
 ```sh
-git clone https://github.com/DavidGitter/thinker-cad.git
-cd thinker-cad
+git clone https://github.com/thmsklg/tinker-shape.git
+cd tinker-shape
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. To look around, open a file from [`examples`](examples) with the button at the top right.
 
-## Run with Docker
-
-Instead of installing Node, from the project folder:
+<details>
+<summary><b>With Docker</b></summary>
 
 ```sh
 docker compose -f docker/compose.yaml up -d --build
 ```
 
-Then open http://localhost:8080. Workspaces and settings are stored as files in the
-`thinker-cad-data` volume and survive updates and restarts. There is no login, so the port is only
-open to your own computer.
+Then open http://localhost:8080. Designs and settings are files in the `tinker-shape-data` volume and survive updates. There is no
+login, so the port is only open to your own computer.
 
 | To | Run |
 | --- | --- |
 | Update after `git pull` | `docker compose -f docker/compose.yaml up -d --build` |
-| See the logs, for example if it does not start | `docker compose -f docker/compose.yaml logs` |
-| Stop (your data is kept) | `docker compose -f docker/compose.yaml down` |
+| See the logs | `docker compose -f docker/compose.yaml logs` |
+| Stop, keeping your data | `docker compose -f docker/compose.yaml down` |
 
-Adding `-v` to `down` also deletes the volume with all workspaces.
+Adding `-v` to `down` also deletes all designs. To keep the files in a folder instead, replace `data:/data` in
+`docker/compose.yaml` with for example `./data:/data`. Create the folder first; user id 1000 must be able to write to it.
 
-To keep the files in a folder instead, replace `data:/data` in `docker/compose.yaml` with for
-example `./data:/data` (that is `docker/data`). Create the folder first; it must be writable by user
-id 1000.
+</details>
 
-## Commands
+## Your designs
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start the development server |
-| `npm run build` | Type-check and build into `dist/` |
-| `npm run preview` | Serve the build locally |
-| `npm test` | Unit tests |
-| `npm run test:e2e` | Browser tests (first run `npx playwright install chromium`) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/start-dark.png">
+  <img src="docs/images/start-light.png" alt="The start page with a preview of every design">
+</picture>
 
-## Your data
-
-Workspaces are saved automatically: with Docker in the volume, otherwise in the browser's storage,
-where clearing site data deletes them. The two are separate. To move, keep or share one, download it
-as a `.tcad.json` file with the share button on the start page, and open it elsewhere with the import
-button in the editor.
-
-Models can be imported and exported as STL, OBJ, 3MF and GLB.
+Designs are saved as you work. With `npm run dev` they live in the browser's storage, where clearing the site's data deletes them.
+The release and the Docker image keep them as files. To move or share a design, save it as a `.tshape.json` file and open it
+elsewhere. Projects from Thinker CAD (`.tcad.json`) open too.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| Drag empty space, middle-drag, wheel | Orbit, pan, zoom |
+| Drag empty space, middle-drag, wheel | Turn, move and zoom the view |
+| Click a side of the cube | Look from that side |
 | Shift+click | Select several shapes |
 | T, R | Move, rotate |
 | F, L | Mirror, align |
-| D, H | Place on ground, toggle hole |
-| Ctrl+Z, Ctrl+Y | Undo, redo |
+| W, M | Workplane, ruler |
+| E | Round or chamfer single edges (Advanced) |
+| D, H | Place on the ground, switch between solid and hole |
+| Arrow keys | Nudge; with Shift ten times as far, with Alt up and down |
+| Ctrl+C, Ctrl+V, Ctrl+D | Copy, paste, duplicate |
 | Ctrl+G, Ctrl+Shift+G | Group, ungroup |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+
+## Contributing
+
+[AGENTS.md](AGENTS.md) explains how the code fits together and the rules it follows, for people and for coding agents alike.
+`npm test` runs the unit tests and `npm run test:e2e` the browser tests (outside Windows, first run
+`npx playwright install chromium`).
+
+## Credits and licence
+
+TinkerShape started as a fork of [Thinker CAD](https://github.com/DavidGitter/thinker-cad) and still uses its direct editing in the
+3D view. It is released under the [MIT licence](LICENSE).
+
+It stands on [OpenCascade](https://dev.opencascade.org) through [occt-wasm](https://www.npmjs.com/package/occt-wasm) (the kernel itself is
+LGPL-2.1 with an exception), [Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org) and
+[React](https://react.dev).
+
+TinkerShape is not connected to Autodesk (Tinkercad) or PTC (Onshape); their names only say what it is inspired by.

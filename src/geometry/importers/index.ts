@@ -1,27 +1,10 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { MeshAsset } from '../../document/types';
+import { weld } from '../weld';
 
 export interface ImportedMesh extends MeshAsset {
   name: string;
-}
-
-/** Joins vertices with identical coordinates so triangle soups become connected meshes. */
-function weld(soup: ArrayLike<number>): MeshAsset {
-  const ids = new Map<string, number>();
-  const positions: number[] = [];
-  const indices = new Uint32Array(soup.length / 3);
-  for (let i = 0; i < soup.length; i += 3) {
-    const key = `${soup[i]},${soup[i + 1]},${soup[i + 2]}`;
-    let id = ids.get(key);
-    if (id === undefined) {
-      id = ids.size;
-      ids.set(key, id);
-      positions.push(soup[i], soup[i + 1], soup[i + 2]);
-    }
-    indices[i / 3] = id;
-  }
-  return { positions: new Float32Array(positions), indices };
 }
 
 function fromSTL(bytes: Uint8Array, name: string): ImportedMesh[] {

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { align, mirror } from '../app/actions';
 import type { AlignMode } from '../document/operations';
+import { Projection } from './Projection';
 
 type Axis = 0 | 1 | 2;
 
 const AXIS_NAMES = ['X', 'Y', 'Z'];
 const DOUBLE_ARROW =
-  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>';
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>';
 const ALIGN_MODES: AlignMode[] = ['min', 'center', 'max'];
 const ALIGN_TITLES = [
   ['Align left', 'Align middle (X)', 'Align right'],
@@ -29,14 +30,14 @@ interface Button {
 export class AxisButtons {
   private buttons: Button[] = [];
 
-  constructor(private host: HTMLElement) {
+  constructor(private projection: Projection) {
     for (const axis of [0, 1, 2] as Axis[]) {
       const arrow = this.add('mirror', axis, 0, `Mirror ${AXIS_NAMES[axis]}`, () => mirror(axis));
       arrow.innerHTML = DOUBLE_ARROW;
-      arrow.className += ' flex size-9 items-center justify-center rounded-full border-2 border-white bg-sky-300 text-sky-900 shadow-md hover:bg-sky-500';
+      arrow.classList.add('ts-mirror');
       ALIGN_MODES.forEach((mode, i) => {
         const dot = this.add('align', axis, i - 1, ALIGN_TITLES[axis][i], () => align(axis, mode));
-        dot.className += ' size-5 rounded-full border-2 border-white bg-sky-300 shadow-md after:absolute after:-inset-1 hover:bg-sky-500';
+        dot.classList.add('ts-align');
       });
     }
   }
@@ -49,29 +50,28 @@ export class AxisButtons {
     action: () => Promise<void>,
   ): HTMLButtonElement {
     const element = document.createElement('button');
-    element.className = 'absolute hidden -translate-x-1/2 -translate-y-1/2 cursor-pointer';
+    element.hidden = true;
     element.title = title;
     element.setAttribute('aria-label', title);
     element.addEventListener('click', () => void action());
-    this.host.appendChild(element);
+    this.projection.host.appendChild(element);
     this.buttons.push({ element, mode, axis, side });
     return element;
   }
 
   hide(): void {
-    for (const { element } of this.buttons) element.classList.add('hidden');
+    for (const { element } of this.buttons) element.hidden = true;
   }
 
   /**
    * Lays the buttons out along the edges of `box` that face the camera: X along the near front or
    * back edge, Y along the near left or right edge, Z up the remaining near corner.
    */
-  place(mode: Button['mode'], box: THREE.Box3, camera: THREE.PerspectiveCamera): void {
+  place(mode: Button['mode'], box: THREE.Box3): void {
+    const { camera } = this.projection;
     const center = box.getCenter(new THREE.Vector3());
     const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-    const perPixel =
-      (2 * camera.position.distanceTo(center) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) /
-      Math.max(this.host.clientHeight, 1);
+    const perPixel = this.projection.perPixel(center);
     const gap = GAP_PX * perPixel;
     const nearX = camera.position.x < center.x ? -1 : 1;
     const nearY = camera.position.y < center.y ? -1 : 1;
@@ -80,27 +80,18 @@ export class AxisButtons {
       new THREE.Vector3(center.x + nearX * (half.x + gap), center.y, box.min.z),
       new THREE.Vector3(center.x - nearX * (half.x + gap), center.y + nearY * (half.y + gap), center.z),
     ];
-    const screen = (point: THREE.Vector3) => {
-      const p = point.clone().project(camera);
-      return {
-        x: ((p.x + 1) / 2) * this.host.clientWidth,
-        y: ((1 - p.y) / 2) * this.host.clientHeight,
-      };
-    };
-
     for (const button of this.buttons) {
       const { element, axis, side } = button;
-      element.classList.toggle('hidden', button.mode !== mode);
+      element.hidden = button.mode !== mode;
       if (button.mode !== mode) continue;
       const point = anchors[axis].clone();
       const reach = Math.max(half.getComponent(axis), SPACING_PX * perPixel);
       point.setComponent(axis, point.getComponent(axis) + side * reach);
-      const at = screen(point);
-      element.style.left = `${at.x}px`;
-      element.style.top = `${at.y}px`;
+      const at = this.projection.toScreen(point);
+      Projection.place(element, at);
       if (mode === 'mirror') {
         // Turn the arrow to point along its axis as seen on screen.
-        const ahead = screen(point.clone().setComponent(axis, point.getComponent(axis) + gap));
+        const ahead = this.projection.toScreen(point.clone().setComponent(axis, point.getComponent(axis) + gap));
         element.style.rotate = `${Math.atan2(ahead.y - at.y, ahead.x - at.x)}rad`;
       }
     }
