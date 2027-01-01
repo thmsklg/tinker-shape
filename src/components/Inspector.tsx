@@ -30,7 +30,7 @@ const MOST_POINTS = 24;
 const MOST_RADIUS = 100;
 
 const HELP = [
-  'Click a shape to change it, or drag it to move it. Shift+click selects several.',
+  'Click a shape to change it, or drag it to move it. Shift+click selects several, and so does dragging over them with Shift from empty space.',
   'Move and Rotate in the top bar show handles on the shape, also for up and down.',
   'Drag empty space to turn the view, drag with the wheel pressed to move it, and scroll to zoom.',
   'Click a size beside a shape to type a new one.',

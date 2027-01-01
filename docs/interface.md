@@ -6,9 +6,10 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Part | Where | Notes |
 | --- | --- | --- |
 | Selected shape | `editor/BodyViews.ts` | Its edges are drawn in the accent. The kit marks a choice in grey, but grey cannot be seen on shapes of every colour. |
-| Size knobs | `editor/SizeHandles.ts` | White dots, 14 px, 20 px to hit. Hidden while rotating, where they would cover the rings. |
+| Size knobs | `editor/SizeHandles.ts` | White dots, 14 px, 20 px to hit. Hidden while turning, like the sizes, where they would cover the rings. |
 | Sizes on the shape | `editor/SizeHandles.ts` | A click turns one into a field. Enter applies, Esc goes back, a click elsewhere applies. |
 | Edge picking | `editor/EdgePicker.ts` | Edges are thicker while they can be picked; the picked ones and the one under the pointer are in the accent. |
+| Selecting an area | `editor/SceneController.ts` | The kit's marquee, with Shift from empty space, as a plain drag turns the view. Adds every shape it touches to the selection. |
 | Mirror and align buttons | `editor/AxisButtons.ts` | Float around the selection, on the sides that face the camera. |
 | Feature list | `components/FeatureList.tsx` | Advanced only. The kit's sidebar rows, in the order the features were made, with the default geometry first. The parts have a pane of their own at the bottom. A feature that could not be applied is red, with a triangle. Rows can be dragged; a right click has the same and more as a menu. |
 | Default geometry | `components/DefaultGeometry.tsx`, `editor/DefaultPlanes.ts` | Advanced only. The origin and the Top, Front and Right planes, outlined in the view with their name in a corner. In the accent while selected or pointed at, in the list or in the view. A plane's edge and name can be clicked; to start a sketch, all of it. |
@@ -23,7 +24,7 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Formulas | `components/FormulaField.tsx` | The kit's field, showing the formula, with the result as its tooltip. Basic shows only the number. |
 | Using edges | `editor/EdgePicker.ts` | In a sketch, the part under the pointer shows its edges like when they are rounded; a click draws one into the sketch. |
 | Face picking | `editor/FaceMarks.ts` | Picked faces and the one under the pointer are tinted with the accent. |
-| Move and turn handles | `editor/SceneController.ts` | three.js' arrows and rings. Off in Basic until Move or Rotate is pressed; in Advanced only while a transform is open. |
+| Move and turn handles | `editor/SceneController.ts`, `editor/RotationRings.ts` | three.js' arrows, and a ring for each axis. Both use the red, green and blue that are common for X, Y and Z, so not tokens, and the accent while in use. A ring turns in the steps chosen in the status bar. A second ring appears around it while it is held; out there it goes by single degrees. The angles beside them become a field with a click, like the sizes. Off in Basic until Move or Rotate is pressed; in Advanced only while a transform is open. |
 | Open sketch | `editor/SketchPad.ts` | Advanced only. Lines and points in the text colour, above the parts; what is picked or under the pointer is in the accent, construction lines are dashed. Its tools take the place of the modelling tools. |
 | Dimensions in a sketch | `editor/SketchPad.ts` | The same labels as the sizes on a shape. A click turns one into a field. |
 | Feature dialog | `components/FeatureDialog.tsx` | Advanced only. Floats at the view's top left, one feature at a time. Changes apply straight away; the tick closes it. |
