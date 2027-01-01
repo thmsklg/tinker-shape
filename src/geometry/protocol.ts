@@ -1,12 +1,15 @@
 import type { Recipe } from '../document/features';
-import type { GroupLayout } from '../document/operations';
-import type { GroupOp, MeshAsset } from '../document/types';
+import type { FlatFace } from '../document/settle';
+import type { EdgeShape } from '../document/usedEdges';
+import type { Box, EdgeRef, FaceRef, MeshAsset } from '../document/types';
 import type { Bounds, BodyMesh, NamedRecipe } from './evaluate';
 
 export interface Requests {
   mesh: { params: { recipe: Recipe }; result: BodyMesh };
   bounds: { params: { recipe: Recipe }; result: Bounds };
-  layout: { params: { op: GroupOp; inputs: Recipe[] }; result: GroupLayout | null };
+  box: { params: { recipe: Recipe }; result: Box | null };
+  face: { params: { recipe: Recipe; face: FaceRef }; result: FlatFace | null };
+  edge: { params: { recipe: Recipe; edge: EdgeRef }; result: EdgeShape | null };
   step: { params: { bodies: NamedRecipe[] }; result: string };
   textAspect: { params: { text: string }; result: number };
   isWatertight: { params: { asset: MeshAsset }; result: boolean };

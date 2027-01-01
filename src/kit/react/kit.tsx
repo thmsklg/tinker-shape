@@ -10,6 +10,8 @@
    Slider      <Slider min max step value onChange label />  a slider with its value in a field beside it
    Field       <Field value onCommit label />              text that applies on Enter or when leaving it, Esc goes back
    NumberField <NumberField value min max onCommit label />  the same for a number without a natural range
+   Title       <Title value onCommit label />              a name that is a heading until it is clicked; it shows value, so ignoring
+                                                       an empty text in onCommit brings the old name back
    Section     <Section title tools>...</Section>          a group that opens and closes
    StylePicker <StylePicker value onChange skip />         the style setting, next to theme and accent
    Plain <button>, input.switch, .hint and the area classes need no wrapper. */
@@ -197,6 +199,17 @@ export function NumberField(props: { label: string; value: number; min?: number;
       }}
     />
   )
+}
+
+export function Title(props: { label: string; value: string; maxLength?: number; onCommit(value: string): void }) {
+  const { label, value, maxLength, onCommit } = props
+  const commit = useLatest(onCommit)
+  const host = useBuilt(value, [label, maxLength], (el) => {
+    const input = add(el, 'input', label)
+    if (maxLength !== undefined) input.maxLength = maxLength
+    return UI.title(input, value, (v) => commit.current(v))
+  })
+  return <span className="ui-host" ref={host} />
 }
 
 export function Section({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {

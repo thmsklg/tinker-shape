@@ -2,7 +2,7 @@ import type { Download, Page } from '@playwright/test';
 
 /** Buttons that more than one test file uses. */
 export const NEW = { name: 'New design' };
-export const HOME = { name: 'TinkerShape' };
+export const HOME = { name: 'All designs' };
 
 /** Handles in the 3D view move with the next frame, so wait for it before using their position. */
 export const nextFrame = (page: Page) =>

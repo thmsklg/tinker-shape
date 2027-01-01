@@ -41,6 +41,13 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 - **Exact geometry.** Curves are real curves, not strips of triangles, thanks to the OpenCascade kernel.
 - **Shapes:** box, cylinder, sphere, cone, ring and text, solid or as a hole.
 - **Combine:** group, subtract, intersect, and ungroup again whenever you like.
+- **Sketches** in Advanced: lines, rectangles, circles and arcs, held together by constraints and dimensions. Trim, extend, offset, round
+  a corner, or use the edges of a part. A sketch on a face stays on it, however the part changes.
+- **Extrude, revolve, sweep and loft** sketches into a new part, or add it to, cut it out of or overlap it with another.
+- **Shell and draft,** and **patterns** in rows, around an axis or mirrored.
+- **Variable table:** give a number a name, a type and a description, and type `width / 2` wherever a size, distance or angle goes.
+- **A toolbar you arrange yourself:** right-click a tool to hide it, or to move tools and bring hidden ones back.
+- **The feature list** can be rolled back to change something earlier, and its steps dragged into another order.
 - **Rounded and chamfered edges,** all at once or picked one by one.
 - **Arrange:** move, rotate, mirror, align, place on the ground, workplane on any face, ruler, snapping.
 - **Export** to STEP, STL, 3MF, OBJ and GLB. **Import** STL, 3MF, OBJ and GLB.
@@ -50,11 +57,9 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 
 TinkerShape is young. These are planned and **not there yet**:
 
-1. Sketches with constraints and dimensions
-2. Extrude and revolve, also from a face
-3. Shell and draft, sweep and loft, patterns
-4. Rolling back and reordering the feature list, variables
-5. Assemblies and drawings
+1. Assemblies
+2. Drawings
+3. Variables shared between designs
 
 ## Get started
 
@@ -118,12 +123,17 @@ Press **?** in the app for the whole list. The keys are Onshape's wherever it ha
 | F, Z, Shift+Z | Fit the design in the view, zoom out, zoom in |
 | Click, Shift+click | Select a shape, several shapes |
 | Click empty space, Esc | Deselect |
-| T, R | Move, rotate |
+| T, R | Basic: show or hide the arrows, the rings. Advanced: transform the selected part with them |
 | Shift+M, L | Mirror, align |
 | W, [ or M | Workplane, ruler |
 | Shift+F | Round or chamfer single edges (Advanced) |
 | D, H | Place on the ground, switch between solid and hole |
 | Arrow keys | Nudge; with Shift ten times as far, with Alt up and down. With nothing selected: turn the view |
+| Shift+S, Shift+E, Shift+W | Sketch, extrude, revolve (Advanced) |
+| In a sketch: L, G, R, C, A, D | Line, rectangle from a corner or the middle, circle, arc, dimension |
+| In a sketch: M, X, O, Shift+F | Trim, extend, offset, round a corner |
+| In a sketch: U | Use an edge of a part |
+| In a sketch: I, H, V, B, Shift+L, E, T, Q | Coincident, horizontal, vertical, parallel, perpendicular, equal, tangent, construction line |
 | Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+D | Cut, copy, paste, duplicate |
 | Shift+N | Rename the selected part |
 | Ctrl+G, Ctrl+Shift+G | Group, ungroup |
@@ -140,7 +150,8 @@ TinkerShape started as a fork of [Thinker CAD](https://github.com/DavidGitter/th
 3D view. It is released under the [MIT licence](LICENSE).
 
 It stands on [OpenCascade](https://dev.opencascade.org) through [occt-wasm](https://www.npmjs.com/package/occt-wasm) (the kernel itself is
-LGPL-2.1 with an exception), [Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org) and
+LGPL-2.1 with an exception), FreeCAD's PlaneGCS through [planegcs](https://www.npmjs.com/package/@salusoft89/planegcs) (LGPL-2.0 or later),
+[Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org) and
 [React](https://react.dev).
 
 TinkerShape is not connected to Autodesk (Tinkercad) or PTC (Onshape); their names only say what it is inspired by.

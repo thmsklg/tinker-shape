@@ -145,7 +145,7 @@ function text(kernel: OcctKernel, font: Font, body: Primitive<'text'>): ExactSol
 export function primitive(
   kernel: OcctKernel,
   font: Font,
-  body: Exclude<Body, { kind: 'mesh' | 'group' }>,
+  body: Exclude<Body, { kind: 'mesh' | 'group' } | { sketch: string }>,
 ): ExactSolid {
   const height = body.size[2];
   switch (body.kind) {

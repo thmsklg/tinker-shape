@@ -1,12 +1,14 @@
 import { useId } from 'react';
 import { align, setText, updateBody, updateSelection } from '../app/actions';
+import { PRIMITIVES } from '../document/factory';
 import { findBody, parentOf } from '../document/features';
 import type { AlignMode } from '../document/operations';
 import type { Body, Vec3 } from '../document/types';
-import { Field, NumberField, Section, Segmented, Slider } from '../kit/react/kit';
+import { Field, NumberField, Section, Segmented, Slider, Title } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
 import { EdgeSettings } from './EdgeSettings';
+import { FormulaField } from './FormulaField';
 
 /** Colours to give shapes, not colours of the interface. */
 const SHAPE_COLOURS = ['#e5484d', '#f28c28', '#f5d90a', '#30a46c', '#2e8fe0', '#8e5bd9', '#9aa4b2', '#2b2f36'];
@@ -25,7 +27,8 @@ const MOST_SIDES = 64;
 const MOST_RADIUS = 100;
 
 const HELP = [
-  'Click a shape to change it. Shift+click selects several.',
+  'Click a shape to change it, or drag it to move it. Shift+click selects several.',
+  'Move and Rotate in the top bar show handles on the shape, also for up and down.',
   'Drag empty space to turn the view, drag with the wheel pressed to move it, and scroll to zoom.',
   'Click a size beside a shape to type a new one.',
 ];
@@ -38,21 +41,21 @@ function VectorFields({ body, field, labels, min }: {
 }) {
   return (
     <div className="ts-fields">
-      {labels.map((label, i) => (
-        <label key={label}>
-          {label}
-          <NumberField
-            label={label}
-            min={min}
-            value={body[field][i]}
-            onCommit={(v) => {
-              const next = [...body[field]] as Vec3;
-              next[i] = v;
-              void updateBody(body.id, { [field]: next });
-            }}
-          />
-        </label>
-      ))}
+      {labels.map((label, i) => {
+        const number = {
+          label,
+          min,
+          value: body[field][i],
+          onCommit: (v: number) => void updateBody(body.id, { [field]: body[field].with(i, v) as Vec3 }),
+        };
+        return (
+          <label key={label}>
+            {label}
+            {/* How large and where anything else is, follows from what it is made of. */}
+            {body.kind in PRIMITIVES ? <FormulaField {...number} feature={body} path={`${field}.${i}`} /> : <NumberField {...number} />}
+          </label>
+        );
+      })}
     </div>
   );
 }
@@ -179,7 +182,7 @@ export function SelectionTitle() {
   const rename = (name: string) => name.trim() && void updateBody(body.id, { name: name.trim() });
   return (
     <div className="ts-part-name">
-      <Field key={body.id} label="Name" value={body.name} onCommit={rename} />
+      <Title key={body.id} label="Name" value={body.name} onCommit={rename} />
     </div>
   );
 }

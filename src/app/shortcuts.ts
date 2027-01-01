@@ -3,7 +3,11 @@ import { UI } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { useEditor, type ViewName } from '../state/editorStore';
 import { useLook } from '../state/lookStore';
+import { useSketch, type SketchTool } from '../state/sketchStore';
+import type { Constraint } from '../sketch/rules';
 import * as actions from './actions';
+import { extrudeSketch, revolveSketch } from './making';
+import { constrain, openSketch, removePicked, startSketch, stepBack, toggleConstruction } from './sketching';
 
 /** Which way an arrow key points: right and up. */
 type Direction = [number, number];
@@ -13,6 +17,8 @@ interface Shortcut {
   keys: string[];
   label: string;
   advanced?: boolean;
+  /** Also works while a sketch is open, where most keys mean something else. */
+  inSketch?: boolean;
   run(direction: Direction): void;
 }
 
@@ -47,17 +53,32 @@ const raise = (times: number) => ([x, y]: Direction) => {
 const look = (key: number, label: string, name: ViewName): Shortcut => ({
   keys: [`Shift+${key}`],
   label,
+  inSketch: true,
   run: () => view()?.setView(name),
+});
+
+const pen = (key: string, label: string, tool: SketchTool): Shortcut => ({
+  keys: [key],
+  label,
+  advanced: true,
+  run: () => useSketch.getState().use(tool),
+});
+
+const rule = (key: string, label: string, kind: Constraint): Shortcut => ({
+  keys: [key],
+  label,
+  advanced: true,
+  run: () => void constrain(kind),
 });
 
 /**
  * Every shortcut, in the order of the list that shows them. The keys are Onshape's wherever it has
- * the same tool; its sketch keys (L, D, H, T and so on) only count inside a sketch there.
+ * the same tool. Those of the Sketch group only count while a sketch is open, as there.
  */
 export const SHORTCUTS = {
   Edit: {
-    undo: { keys: ['Ctrl+Z'], label: 'Undo', run: () => useDocument.getState().undo() },
-    redo: { keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], label: 'Redo', run: () => useDocument.getState().redo() },
+    undo: { keys: ['Ctrl+Z'], label: 'Undo', inSketch: true, run: () => useDocument.getState().undo() },
+    redo: { keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], label: 'Redo', inSketch: true, run: () => useDocument.getState().redo() },
     cut: { keys: ['Ctrl+X'], label: 'Cut', run: actions.cut },
     copy: { keys: ['Ctrl+C'], label: 'Copy', run: actions.copy },
     paste: { keys: ['Ctrl+V'], label: 'Paste', run: actions.paste },
@@ -70,15 +91,18 @@ export const SHORTCUTS = {
       run: () =>
         editor().mode === 'select'
           ? editor().select([])
-          : editor().set({ mode: 'select', pickedEdges: [] }),
+          : editor().set({ mode: 'select', pickedEdges: [], pickedFaces: [] }),
     },
     rename: { keys: ['Shift+N'], label: 'Rename the selected part', run: focusName },
     group: { keys: ['Ctrl+G'], label: 'Group', run: () => void actions.groupSelection('group') },
     ungroup: { keys: ['Ctrl+Shift+G'], label: 'Ungroup', run: actions.ungroupSelection },
   },
   Tools: {
-    move: { keys: ['T'], label: 'Move', run: () => editor().set({ tool: 'translate', mode: 'select' }) },
-    rotate: { keys: ['R'], label: 'Rotate', run: () => editor().set({ tool: 'rotate', mode: 'select' }) },
+    sketch: { keys: ['Shift+S'], label: 'Sketch', advanced: true, run: startSketch },
+    extrude: { keys: ['Shift+E'], label: 'Extrude', advanced: true, inSketch: true, run: extrudeSketch },
+    revolve: { keys: ['Shift+W'], label: 'Revolve', advanced: true, inSketch: true, run: revolveSketch },
+    move: { keys: ['T'], label: 'Move with arrows', run: () => actions.chooseTool('translate') },
+    rotate: { keys: ['R'], label: 'Turn with rings', run: () => actions.chooseTool('rotate') },
     mirror: { keys: ['Shift+M'], label: 'Mirror', run: () => editor().switchMode('mirror') },
     align: { keys: ['L'], label: 'Align', run: () => editor().switchMode('align') },
     edges: { keys: ['Shift+F'], label: 'Round edges', advanced: true, run: () => editor().switchMode('edges') },
@@ -90,15 +114,38 @@ export const SHORTCUTS = {
       label: 'Switch between solid and hole',
       run: () => actions.updateSelection({ hole: !actions.selectedBodies().every((b) => b.hole) }),
     },
-    nudge: { keys: ['Arrows'], label: 'Nudge the selection', run: nudgeOrTurn(1, TURN.normal) },
-    nudgeFar: { keys: ['Shift+Arrows'], label: 'Nudge ten times as far', run: nudgeOrTurn(FAR, TURN.far) },
+    nudge: { keys: ['Arrows'], label: 'Nudge the selection', inSketch: true, run: nudgeOrTurn(1, TURN.normal) },
+    nudgeFar: { keys: ['Shift+Arrows'], label: 'Nudge ten times as far', inSketch: true, run: nudgeOrTurn(FAR, TURN.far) },
     raise: { keys: ['Alt+Arrows'], label: 'Nudge up or down', run: raise(1) },
     raiseFar: { keys: ['Alt+Shift+Arrows'], label: 'Up or down, ten times as far', run: raise(FAR) },
   },
+  Sketch: {
+    line: pen('L', 'Line', 'line'),
+    corner: pen('G', 'Rectangle from a corner', 'corner'),
+    centre: pen('R', 'Rectangle from the middle', 'centre'),
+    circle: pen('C', 'Circle', 'circle'),
+    arc: pen('A', 'Arc', 'arc'),
+    edge: pen('U', 'Use an edge of a part', 'edge'),
+    dimension: pen('D', 'Dimension', 'dimension'),
+    trim: pen('M', 'Trim: take a piece away', 'trim'),
+    extend: pen('X', 'Extend to the next curve', 'extend'),
+    offset: pen('O', 'Offset: draw it once more at a distance', 'offset'),
+    round: pen('Shift+F', 'Round a corner', 'round'),
+    construction: { keys: ['Q'], label: 'Construction line, or back', advanced: true, run: toggleConstruction },
+    coincident: rule('I', 'Coincident', 'coincident'),
+    horizontal: rule('H', 'Horizontal', 'horizontal'),
+    vertical: rule('V', 'Vertical', 'vertical'),
+    parallel: rule('B', 'Parallel', 'parallel'),
+    perpendicular: rule('Shift+L', 'Perpendicular', 'perpendicular'),
+    equal: rule('E', 'Equal', 'equal'),
+    tangent: rule('T', 'Tangent', 'tangent'),
+    removePicked: { keys: ['Delete', 'Backspace'], label: 'Delete what is picked', advanced: true, run: () => removePicked() },
+    stepBack: { keys: ['Escape'], label: 'End the line, then the tool', advanced: true, run: stepBack },
+  },
   View: {
-    fit: { keys: ['F'], label: 'Fit the design in the view', run: () => view()?.setView('fit') },
-    zoomOut: { keys: ['Z'], label: 'Zoom out', run: () => view()?.zoom(ZOOM) },
-    zoomIn: { keys: ['Shift+Z'], label: 'Zoom in', run: () => view()?.zoom(1 / ZOOM) },
+    fit: { keys: ['F'], label: 'Fit the design in the view', inSketch: true, run: () => view()?.setView('fit') },
+    zoomOut: { keys: ['Z'], label: 'Zoom out', inSketch: true, run: () => view()?.zoom(ZOOM) },
+    zoomIn: { keys: ['Shift+Z'], label: 'Zoom in', inSketch: true, run: () => view()?.zoom(1 / ZOOM) },
     front: look(1, 'From the front', 'front'),
     back: look(2, 'From the back', 'back'),
     left: look(3, 'From the left', 'left'),
@@ -112,19 +159,22 @@ export const SHORTCUTS = {
     turnFine: {
       keys: ['Ctrl+Arrows'],
       label: 'Turn a little',
+      inSketch: true,
       run: ([x, y]: Direction) => view()?.turn(x * TURN.fine, y * TURN.fine),
     },
     pan: {
       keys: ['Ctrl+Shift+Arrows'],
       label: 'Move the view',
+      inSketch: true,
       run: ([x, y]: Direction) => view()?.pan(x * PAN, y * PAN),
     },
     sidebar: {
       keys: ['Ctrl+B'],
       label: 'Show or hide the left panel',
+      inSketch: true,
       run: () => useLook.setState((s) => ({ sidebar: !s.sidebar })),
     },
-    help: { keys: ['?'], label: 'This list', run: () => void showShortcuts() },
+    help: { keys: ['?'], label: 'This list', inSketch: true, run: () => void showShortcuts() },
   },
 } satisfies Record<string, Record<string, Shortcut>>;
 
@@ -133,18 +183,28 @@ type ShortcutId = { [G in keyof Groups]: keyof Groups[G] }[keyof Groups];
 
 const GROUPS = Object.entries(SHORTCUTS) as [string, Record<string, Shortcut>][];
 const BY_ID = Object.assign({}, ...Object.values(SHORTCUTS)) as Record<ShortcutId, Shortcut>;
-const BY_KEYS = new Map<string, Shortcut>();
-for (const [, group] of GROUPS) {
-  for (const shortcut of Object.values(group)) {
-    for (const keys of shortcut.keys) if (!BY_KEYS.has(keys)) BY_KEYS.set(keys, shortcut);
+
+/** The first of these shortcuts for each key. */
+function byKeys(shortcuts: Shortcut[]): Map<string, Shortcut> {
+  const found = new Map<string, Shortcut>();
+  for (const shortcut of shortcuts) {
+    for (const keys of shortcut.keys) if (!found.has(keys)) found.set(keys, shortcut);
   }
+  return found;
 }
+const { Sketch, ...others } = SHORTCUTS as Record<string, Record<string, Shortcut>>;
+const OUTSIDE = Object.values(others).flatMap((group) => Object.values(group));
+const BY_KEYS = byKeys(OUTSIDE);
+const BY_SKETCH_KEYS = byKeys([...Object.values(Sketch), ...OUTSIDE.filter((s) => s.inSketch)]);
 
 const SHORT_NAMES: Record<string, string> = { Escape: 'Esc', Delete: 'Del', Arrows: 'Arrow keys' };
 const shown = (keys: string) => keys.replace(/[A-Za-z]+$/, (key) => SHORT_NAMES[key] ?? key);
 
+/** The key of a shortcut, as shown. */
+export const keysFor = (id: ShortcutId) => shown(BY_ID[id].keys[0]);
+
 /** A tooltip that names the shortcut too: "Mirror (Shift+M)". */
-export const withKeys = (label: string, id: ShortcutId) => `${label} (${shown(BY_ID[id].keys[0])})`;
+export const withKeys = (label: string, id: ShortcutId) => `${label} (${keysFor(id)})`;
 
 /** The keys held down, written like `Shortcut.keys`. */
 export function keysOf(event: KeyboardEvent): string {
@@ -164,8 +224,9 @@ export function keysOf(event: KeyboardEvent): string {
 }
 
 export function handleKey(event: KeyboardEvent): void {
-  if ((event.target as HTMLElement).closest('input, textarea, #modal')) return;
-  const shortcut = BY_KEYS.get(keysOf(event));
+  // A switch takes no text, so the keys go on working after one was clicked.
+  if ((event.target as HTMLElement).closest('input:not([type=checkbox]), textarea, #modal')) return;
+  const shortcut = (openSketch() ? BY_SKETCH_KEYS : BY_KEYS).get(keysOf(event));
   if (!shortcut || (shortcut.advanced && !useLook.getState().advanced)) return;
   event.preventDefault();
   shortcut.run(ARROWS[event.key] ?? [0, 0]);

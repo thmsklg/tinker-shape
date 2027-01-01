@@ -1,5 +1,5 @@
 import {
-  allEdgesOf, deleteEdges, roundAllEdges, roundPickedEdges, updateEdges,
+  allEdgesOf, deleteChange, roundAllEdges, roundPickedEdges, updateEdges,
 } from '../app/actions';
 import { maxEdgeAmount } from '../document/edges';
 import { withDependencies } from '../document/features';
@@ -8,6 +8,7 @@ import { Icon, IconButton, Segmented, Slider } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
 import { useLook } from '../state/lookStore';
+import { NumberRow } from './MadeSettings';
 
 const STYLES: { value: EdgeStyle; label: string }[] = [
   { value: 'round', label: 'Round' },
@@ -31,7 +32,7 @@ export function EdgeFeatureSettings({ feature, body }: { feature: EdgeFeature; b
     <div className="ts-sections" data-testid="edge-feature">
       <div className="ts-row">
         <Segmented label="Edge style" options={STYLES} value={feature.style} onChange={(style) => updateEdges(feature.id, { style })} />
-        <IconButton icon="trash" label="Make these edges sharp again" onClick={() => deleteEdges(feature.id)} />
+        <IconButton icon="trash" label="Make these edges sharp again" onClick={() => deleteChange(feature.id)} />
       </div>
       <span className="hint">
         {feature.edges === 'all' ? 'All edges' : `${count} edge${count === 1 ? '' : 's'}`} of {body.name}
@@ -40,6 +41,7 @@ export function EdgeFeatureSettings({ feature, body }: { feature: EdgeFeature; b
         <span>{feature.style === 'round' ? 'Radius' : 'Width'}</span>
         <Slider label="Edge size" min={STEP} max={max} step={STEP} value={feature.amount} onChange={(amount) => updateEdges(feature.id, { amount })} />
       </div>
+      <NumberRow text="Or exactly (mm)" label="Exact edge size" min={STEP} value={feature.amount} feature={feature} path="amount" onCommit={(amount) => updateEdges(feature.id, { amount })} />
       <NotApplied id={feature.id} />
     </div>
   );

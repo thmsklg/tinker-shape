@@ -53,6 +53,7 @@ document  →  recipe  →  worker: Evaluator  →  triangles, normals, edges  �
 | `src/geometry/` | Turns recipes into shapes, in a web worker | `document` |
 | `src/geometry/exact/` | The exact kernel (OpenCascade): faces with names, booleans, edges | `document` |
 | `src/geometry/mesh.ts` | The mesh kernel (Manifold), for imported models only | `document` |
+| `src/sketch/` | Drawing, constraints and dimensions, and the solver (PlaneGCS) that keeps them true | `document` |
 | `src/state/` | Stores: the document with undo, the editor's selection and mode, the look | `document` |
 | `src/storage/` | Saving, in the browser or through `docker/server.mjs` | `state`, `document` |
 | `src/app/` | What the user can do (`actions.ts`, `files.ts`), shortcuts, routes | all of the above |
@@ -74,17 +75,24 @@ The switch in the toolbar (`advanced` in `state/lookStore.ts`) decides how much 
 A design made in Advanced must open, look and move the same in Basic, so never fork the document, the engine or the file format by
 mode.
 
-Planned, in this order: sketches with constraints and dimensions, extrude and revolve (new, add, remove, intersect), sketching on
-faces, shell and draft, sweep and loft, patterns, rolling the feature list back and reordering it, variables, then tabs along the
-bottom for assemblies and drawings. Do not add buttons for what does not work yet.
+Planned, in this order: tabs along the bottom for assemblies and drawings, then variables shared between designs. Do not add buttons for what does not work yet.
 
 ## Rules that keep a design changeable
 
 - **The document holds intent, never results.** It stores "a box this big, rounded here", not triangles. Anything that can be
   worked out from it is worked out.
-- **The document is immutable.** Change it only through `apply()` with a function that returns a new one. Undo, autosave and the
-  caches rely on that.
+- **The document is immutable.** Change it only through `commit()` or `change()` in `app/commit.ts` with a function that returns a new
+  one. They work out formulas, draw sketches anew and measure what has gone out of date, all before anything is shown.
+- **What only the kernel can tell is stored with a note of what it was measured from** (`of`): the size of a group or a sweep, the place
+  of a face. `document/settle.ts` measures it again when that changes. A new kind of feature with such a value has to be added there.
+- **A used edge is a curve that cannot be moved** (`document/usedEdges.ts`). It is read from the part as it was at the sketch's step, so
+  later steps never change it, and the solver fits the rest of the sketch to it.
+- **A body is stored where it was before a group took it in.** So a step never depends on a later one, and rolling back is only a shorter
+  list; the steps after the bar are `later` in the document store. Saving needs all of them: use `wholeDoc`.
+- **A formula is kept beside the number it gives,** so the geometry only ever sees numbers (`document/variables.ts`).
 - **A feature only refers to earlier ones, by id.** Bodies taken into a group stay in the list and can still be changed.
+- **What is made from a sketch follows it.** It stores only what was done to it since; `indexOf` in `document/features.ts` works out where it
+  stands. Read bodies through `visibleBodies` or `findBody`, never straight from `doc.features`.
 - **Edges are named by the two faces that meet there**, and faces by the feature that made them (`EdgeRef`). Never store an index
   into the kernel's faces or edges: it means something else after the next change.
 - **Never guess.** When an edge cannot be found, leave the feature out and report it as a `Problem`; the body stays visible.

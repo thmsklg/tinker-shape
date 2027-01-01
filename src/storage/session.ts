@@ -1,6 +1,6 @@
 import { pruneAssets } from '../document/serializer';
 import type { Project } from '../document/types';
-import { useDocument } from '../state/documentStore';
+import { useDocument, wholeDoc } from '../state/documentStore';
 import { EMPTY_CLIPBOARD, GROUND, useEditor } from '../state/editorStore';
 import { getProject, saveProject, usesServer } from './projectDatabase';
 
@@ -12,8 +12,9 @@ let saving = Promise.resolve();
 function save(): Promise<void> {
   clearTimeout(timer);
   timer = undefined;
-  const { projectId, name, doc } = useDocument.getState();
-  const project = { id: projectId, name, doc: pruneAssets(doc), updatedAt: Date.now() };
+  const state = useDocument.getState();
+  const { projectId, name } = state;
+  const project = { id: projectId, name, doc: pruneAssets(wholeDoc(state)), updatedAt: Date.now() };
   saving = saving.then(() => write(project));
   return saving;
 }

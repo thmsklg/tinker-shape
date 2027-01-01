@@ -14,7 +14,7 @@ test('the server keeps designs and settings in files', async ({ page, browser, b
   await page.getByLabel('Design name').fill('On disk');
   await page.getByLabel('Snap grid').click();
   await page.getByRole('option', { name: '5 mm', exact: true }).click();
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
 
   const [file] = await readdir(`${DATA}/workspaces`);
   const saved = JSON.parse(await readFile(`${DATA}/workspaces/${file}`, 'utf8'));

@@ -39,7 +39,7 @@ interface Kit {
   SCALES: number[]
   rectOf(element: Element): { left: number; right: number; top: number; bottom: number; width: number; height: number }
   pointOf(event: { clientX: number; clientY: number }): { x: number; y: number }
-  toast(text: string, colour?: string): void
+  toast(text: string, colour?: string, click?: { title: string; run(): void } | null): void
   openDialog(dialog: {
     title: string
     html?: string
@@ -53,6 +53,7 @@ interface Kit {
   menu(anchor: Element | { x: number; y: number }, items: MenuItem[]): void
   section(details: HTMLDetailsElement): HTMLDetailsElement
   slider(range: HTMLInputElement, out: HTMLElement, onInput: (value: number) => void, format?: (value: number | string) => string): Settable<number>
+  title(input: HTMLInputElement, value: string, onCommit: (value: string) => void): Settable<string>
 }
 
 declare global {

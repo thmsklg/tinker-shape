@@ -16,7 +16,7 @@ async function start(colorScheme) {
     viewport: { width: 1400, height: 850 }, deviceScaleFactor: 1.5, colorScheme, reducedMotion: 'reduce',
   });
   await page.goto(`http://localhost:${PORT}`);
-  const home = page.getByRole('button', { name: 'TinkerShape' });
+  const home = page.getByRole('button', { name: 'All designs' });
   for (const name of ['robot', 'bearing-bracket']) {
     await page.locator('input[type=file]').first().setInputFiles(`examples/${name}.tshape.json`);
     await page.getByTestId('viewport').waitFor();
@@ -42,7 +42,7 @@ async function pictures(theme) {
   await page.getByRole('button', { name: 'Fit' }).click();
   await shot('basic');
 
-  await page.getByRole('button', { name: 'TinkerShape' }).click();
+  await page.getByRole('button', { name: 'All designs' }).click();
   await page.getByRole('button', { name: 'Open Bearing bracket' }).click();
   await page.getByRole('radio', { name: 'Advanced' }).click();
   await settle(page);

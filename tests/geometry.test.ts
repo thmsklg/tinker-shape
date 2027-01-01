@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createPrimitive } from '../src/document/factory';
 import { recipeFor, visibleBodies } from '../src/document/features';
-import { mirrorBody, refitGroup, ungroup } from '../src/document/operations';
+import { mirrorBody, refitGroup, ungroup, withGroup } from '../src/document/operations';
 import { deserialize } from '../src/document/serializer';
 import { bodyMatrix } from '../src/document/transform';
 import type { Body, Vec3 } from '../src/document/types';
@@ -104,7 +104,8 @@ describe('groups', () => {
 
   it('reports empty results', () => {
     const design = new Design(evaluator, box([1, 1, 1]), box([1, 1, 1], [50, 0, 0]));
-    expect(design.layout('intersect', ids(design))).toBeNull();
+    const { doc, id } = withGroup(design.doc, { op: 'intersect', inputs: ids(design), name: 'Nothing' });
+    expect(design.box(id, doc)).toBeNull();
   });
 
   it('nests and resizes', () => {
@@ -132,7 +133,7 @@ describe('groups', () => {
     const before = at(base.id);
     const { position } = design.body(post.id);
     design.change(post.id, { size: [4, 4, 30], position: [position[0], position[1], position[2] + 10] });
-    design.doc = refitGroup(design.doc, id, design.layout('union', [base.id, post.id])!);
+    design.doc = refitGroup(design.doc, id, design.box(id)!);
     expect(design.body(id).size[2]).toBeCloseTo(34);
     expect(design.volume(id)).toBeCloseTo(1600 + 480);
     at(base.id).forEach((v, i) => expect(v).toBeCloseTo(before[i], 3));
@@ -340,14 +341,14 @@ describe('imported meshes', () => {
   it('cannot be put in a STEP file', () => {
     const design = new Design(evaluator);
     const body = design.body(imported(design, [10, 10, 10]));
-    const bodies = [{ recipe: { body, edges: [], inputs: [] }, name: 'Scan', color: '#ff0000' }];
+    const bodies = [{ recipe: { body, changes: [], inputs: [] }, name: 'Scan', color: '#ff0000' }];
     expect(() => evaluator.step(bodies, design.doc.assets)).toThrow(/"Scan" contains an imported mesh/);
   });
 });
 
 it('writes named exact bodies to STEP', () => {
   const body: Body = { ...createPrimitive('cylinder', [5, 6, 7]), name: 'Post' };
-  const text = evaluator.step([{ recipe: { body, edges: [], inputs: [] }, name: 'Post', color: body.color }], {});
+  const text = evaluator.step([{ recipe: { body, changes: [], inputs: [] }, name: 'Post', color: body.color }], {});
   expect(text).toContain('CYLINDRICAL_SURFACE');
   expect(text).toContain("'Post'");
   const { occt } = kernels;
