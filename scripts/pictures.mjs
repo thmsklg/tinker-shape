@@ -33,12 +33,10 @@ const settle = (page) => page.waitForTimeout(1500);
 
 async function pictures(theme) {
   const page = await start(theme);
-  const shot = async (name, clip) => {
+  const shot = async (name) => {
     await settle(page);
-    await page.screenshot({ path: `${OUT}/${name}-${theme}.png`, clip });
+    await page.screenshot({ path: `${OUT}/${name}-${theme}.png` });
   };
-  await shot('start', { x: 0, y: 0, width: 1400, height: 450 });
-
   await page.getByRole('button', { name: 'Open Robot' }).click();
   await settle(page);
   await page.getByRole('button', { name: 'Fit' }).click();

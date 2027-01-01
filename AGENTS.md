@@ -27,7 +27,8 @@ A change is not finished until its row is done, in the same pull request.
 | Something only TinkerShape has in its interface | Update `docs/interface.md`. |
 | The file format | Raise `VERSION` in `serializer.ts`, read the older one, and test that an old file still opens. |
 | A kind of feature | Follow the list under "Rules that keep a design changeable". |
-| What a user can do | Update "What it does today", "What comes next" and "Controls" in the README. |
+| What a user can do | Check that the README is still true. It sells the app in a minute of reading: add only what a newcomer would pick TinkerShape for, and never keys or a full list of functions. Keys belong in `app/shortcuts.ts`, which makes the list in the app. |
+| How the server is run | Update `docs/server.md`. |
 | The kit | Not here: change app-kit, then run its `update-apps.py`. |
 
 ## Commands

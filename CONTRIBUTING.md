@@ -33,6 +33,15 @@ Pictures for a pull request do not belong in the repository. Only the README's d
 
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
+```sh
+git clone https://github.com/thmsklg/tinker-shape.git
+cd tinker-shape
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173. Designs made there live in the browser's storage, and clearing the site's data deletes them.
+
 | Command | What it does |
 | --- | --- |
 | `npm install` | Gets everything the app needs |
