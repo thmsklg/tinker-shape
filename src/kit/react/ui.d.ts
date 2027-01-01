@@ -12,6 +12,8 @@ export type MenuItem =
   | '-'
   | { header: string }
   | { label: string; icon?: string; kbd?: string; hint?: string; title?: string; danger?: boolean; disabled?: boolean; run(): void }
+  /* A tick row: the menu stays open, and every tick is asked again after a click */
+  | { label: string; kbd?: string; hint?: string; title?: string; disabled?: boolean; checked(): boolean; toggle(): void }
 
 /* What the user picked in the style setting; saved as it is */
 export interface StyleChoice {
