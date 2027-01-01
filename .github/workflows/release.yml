@@ -16,12 +16,15 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Build and publish
+  # Packs Node itself into the app, so it has to be built on Windows.
+  windows:
+    name: Build the Windows app
     # CI also runs for pull requests, and a fork can call its branch main as well.
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: windows-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       COMMIT: ${{ github.event.workflow_run.head_sha }}
     steps:
@@ -34,18 +37,48 @@ jobs:
         with:
           node-version: 24
       - name: Next version
+        id: version
+        shell: bash
         run: |
           released=$(git tag --points-at "$COMMIT" --list "v*")
           if [ -n "$released" ]; then echo "This commit is already released as $released"; exit 1; fi
           day=$(date -u +%Y.%m%d)
           last=$(git tag --list "v$day.*" | sed "s/^v$day\.//" | sort -n | tail -1)
-          echo "VERSION=$day.$(( ${last:--1} + 1 ))" >> "$GITHUB_ENV"
+          version="$day.$(( ${last:--1} + 1 ))"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run build:windows
+      - run: npm run test:windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: dist-windows/TinkerShape.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Build and publish
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      VERSION: ${{ needs.windows.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - run: npm ci
       - run: npm run build
       - name: Pack the app, its server and the licences
         run: |
           mkdir -p pack/TinkerShape/licences
-          cp -r dist docker/server.mjs release/. LICENSE pack/TinkerShape/
+          cp -r dist docker/serve.mjs docker/server.mjs release/. LICENSE pack/TinkerShape/
           for name in $(node -p "Object.keys(require('./package.json').dependencies).join(' ')"); do
             mkdir -p "pack/TinkerShape/licences/$name"
             find "node_modules/$name" -maxdepth 1 -iname 'licen[sc]e*' -type f \
@@ -54,11 +87,17 @@ jobs:
           chmod +x pack/TinkerShape/start.sh
           cd pack
           zip -qr TinkerShape.zip TinkerShape
-          sha256sum TinkerShape.zip > TinkerShape.zip.sha256
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: pack
+      - name: Checksums
+        working-directory: pack
+        run: for file in TinkerShape.exe TinkerShape.zip; do sha256sum "$file" > "$file.sha256"; done
       - name: Publish the preview
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "v$VERSION" pack/TinkerShape.zip pack/TinkerShape.zip.sha256 \
+          gh release create "v$VERSION" pack/TinkerShape.exe pack/TinkerShape.zip pack/*.sha256 \
             --title "TinkerShape $VERSION" --prerelease --generate-notes --target "$COMMIT"

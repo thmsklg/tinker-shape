@@ -39,6 +39,8 @@ A change is not finished until its row is done, in the same pull request.
 | `npm test` | Unit tests, with the real geometry kernels (a few seconds) |
 | `npm run test:e2e` | Browser tests, in Edge on Windows, in Playwright's Chromium elsewhere |
 | `npm run build` | Type check and build into `dist/` |
+| `npm run build:windows` | Builds `dist-windows/TinkerShape.exe`, on Windows only |
+| `npm run test:windows` | Starts that file without a visible window and makes a design in it |
 | `npm run pictures` | Retakes the README's pictures, needed after a visible change |
 
 Run the type check and the unit tests after every change, and the browser tests after a change to the editor or interface.
@@ -57,11 +59,13 @@ document  →  recipe  →  worker: Evaluator  →  triangles, normals, edges  �
 | `src/geometry/mesh.ts` | The mesh kernel (Manifold), for imported models only | `document` |
 | `src/sketch/` | Drawing, constraints and dimensions, and the solver (PlaneGCS) that keeps them true | `document` |
 | `src/state/` | Stores: the document with undo, the editor's selection and mode, the look | `document` |
-| `src/storage/` | Saving, in the browser or through `docker/server.mjs` | `state`, `document` |
+| `src/storage/` | Saving, in the browser or through `docker/serve.mjs` | `state`, `document` |
 | `src/app/` | What the user can do (`actions.ts`, `files.ts`), shortcuts, routes | all of the above |
 | `src/editor/` | The 3D view. `SceneController` handles the pointer; every kind of handle is its own class | all of the above |
 | `src/components/` | The interface around the view | all of the above |
 | `src/kit/` | Copies of app-kit. Never edit them here | nothing |
+| `docker/` | The server: `serve.mjs` does the work, `server.mjs` starts it in the image and the zip | nothing |
+| `windows/` | `TinkerShape.exe`: Node, the server and the built app in one file, shown in an Edge window | `docker/serve.mjs` |
 | `examples/` | Designs to open and try; a test checks that they still work | |
 
 ## Basic and Advanced
