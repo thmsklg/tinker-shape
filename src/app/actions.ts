@@ -1,27 +1,28 @@
 import { Box3, Quaternion, Vector3 } from 'three';
 import { sameEdge } from '../document/edges';
-import { createEdgeFeature, createPrimitive, EDGE_STYLES, newId } from '../document/factory';
+import { createDraft, createEdgeFeature, createPrimitive, createShell, createTransform, EDGE_STYLES } from '../document/factory';
 import {
-  edgeFeatures, findBody, findFeature, parentOf, recipeFor, rootOf, visibleBodies,
+  edgeFeatures, findBody, findFeature, isChange, parentOf, recipeFor, rootOf, visibleBodies,
   withDependencies,
 } from '../document/features';
 import {
-  alignOffsets, cloneFeatures, mapBodies, mirrorBody, refitGroup, removeBodies, ungroup,
+  alignOffsets, canStandAt, cloneFeatures, mapBodies, mirrorBody, placeByTransform, removeBodies, ungroup, withGroup,
   type AlignMode,
 } from '../document/operations';
 import { bodyMatrix, boundsOf, clean, toRotation } from '../document/transform';
 import type {
-  Body, Doc, EdgeFeature, EdgeRef, EdgeStyle, Feature, GroupOp, PrimitiveKind, Vec3,
+  Body, ChangeFeature, Doc, EdgeFeature, EdgeRef, EdgeStyle, FaceRef, Feature, GroupOp, PrimitiveKind, TransformFeature, Vec3,
 } from '../document/types';
+import { withFormula, withNewVariable } from '../document/variables';
 import { call, getMesh } from '../geometry/client';
 import { recipeAssets } from '../geometry/recipeAssets';
 import { useDocument } from '../state/documentStore';
-import { useEditor } from '../state/editorStore';
+import { GROUND, PICKS_FACES, useEditor, type Tool } from '../state/editorStore';
 import { useLook } from '../state/lookStore';
+import { change, rollTo } from './commit';
 
 const doc = () => useDocument.getState().doc;
-const apply = (...args: Parameters<ReturnType<typeof useDocument.getState>['apply']>) =>
-  useDocument.getState().apply(...args);
+const apply = (step: (d: Doc) => Doc, coalesceKey?: string) => void change(step, coalesceKey);
 const editor = () => useEditor.getState();
 
 export const selectedBodies = (): Body[] =>
@@ -44,10 +45,12 @@ export function addFeatures(features: Feature[], bodyIds: string[]): void {
 /** Switches between Basic and Advanced, leaving nothing active that Basic cannot show. */
 export function setAdvanced(advanced: boolean): void {
   if (!advanced) {
-    const { mode, selection, select, set } = editor();
-    if (mode === 'edges') set({ mode: 'select' });
+    const { mode, selection, select, set, workplane } = editor();
+    if (mode === 'edges' || mode === 'sketch' || PICKS_FACES.includes(mode)) set({ mode: 'select', workplane: mode === 'sketch' ? GROUND : workplane });
     select([...new Set(selection.map((id) => rootOf(doc(), id)))]);
   }
+  // Each has its own way to show the handles, so none are left over from the other.
+  editor().set({ tool: undefined });
   useLook.setState({ advanced });
 }
 
@@ -96,42 +99,12 @@ export function addShape(kind: PrimitiveKind, at?: { point: Vector3; normal: Vec
   });
 }
 
-/** Fits every group around a changed body to its new shape, from the inside out. */
-async function refitted(changed: Doc, id: string): Promise<Doc> {
-  let result = changed;
-  for (let group = parentOf(result, id); group; group = parentOf(result, group.id)) {
-    if (group.kind !== 'group') break;
-    const inputs = group.inputs.map((input) => recipeFor(result, input));
-    const params = { op: group.op, inputs };
-    const layout = await call('layout', params, recipeAssets(inputs, result.assets));
-    if (!layout) throw new Error(`nothing would be left of ${group.name}`);
-    result = refitGroup(result, group.id, layout);
-  }
-  return result;
-}
-
-/** Applies a change to a body, and to the groups that contain it. */
-function change(id: string, step: (d: Doc) => Doc, coalesceKey?: string): Promise<void> {
-  if (!parentOf(doc(), id)) {
-    apply(step, coalesceKey);
-    return Promise.resolve();
-  }
-  return guard('Changing the part', async () => {
-    const before = doc();
-    const after = await refitted(step(before), id);
-    // Something newer has been done in the meantime, such as the next step of a slider.
-    if (doc() === before) apply(() => after, coalesceKey);
-  });
-}
-
 export const updateBody = (id: string, patch: Partial<Body>, coalesceKey?: string) =>
-  change(id, mapBodies([id], (b) => ({ ...b, ...patch }) as Body), coalesceKey);
+  change(mapBodies([id], (b) => ({ ...b, ...patch }) as Body), coalesceKey);
 
 export function updateSelection(patch: { color?: string; hole?: boolean }, coalesceKey?: string) {
   const { selection } = editor();
-  const step = mapBodies(selection, (b) => ({ ...b, ...patch }));
-  if (selection.length === 1) void change(selection[0], step, coalesceKey);
-  else apply(step, coalesceKey);
+  apply(mapBodies(selection, (b) => ({ ...b, ...patch })), coalesceKey);
 }
 
 /** New text keeps its height and depth; the width follows the lettering. */
@@ -145,8 +118,8 @@ export function setText(id: string, text: string) {
 }
 
 export function deleteSelection(): void {
-  const { openEdges } = editor();
-  if (openEdges) return deleteEdges(openEdges);
+  const { openFeature } = editor();
+  if (openFeature && findFeature(doc(), openFeature)) return deleteChange(openFeature);
   // A part of a group cannot go on its own: the group would refer to something that is gone.
   const selection = editor().selection.filter((id) => !parentOf(doc(), id));
   if (!selection.length) return;
@@ -163,7 +136,9 @@ function insertCopies(features: Feature[], bodyIds: string[], offset: Vec3): str
 
 const copied = () => {
   const bodyIds = editor().selection.filter((id) => !parentOf(doc(), id));
-  return { bodyIds, features: bodyIds.flatMap((id) => withDependencies(doc(), id)) };
+  // Two parts can be made from the same sketch, which is then copied once.
+  const features = new Set(bodyIds.flatMap((id) => withDependencies(doc(), id)));
+  return { bodyIds, features: [...features] };
 };
 
 export function duplicate(): void {
@@ -200,53 +175,121 @@ export function selectAll(): void {
 export function nudge(delta: Vec3): void {
   const moved = (b: Body) => ({ ...b, position: b.position.map((p, i) => clean(p + delta[i])) as Vec3 });
   const { selection } = editor();
-  if (selection.length === 1) void change(selection[0], mapBodies(selection, moved), 'nudge');
-  else apply(mapBodies(selection, moved), 'nudge');
+  const open = openTransform();
+  if (open) return updateTransform(open.id, { move: open.move.map((m, i) => clean(m + delta[i])) as Vec3 });
+  apply(mapBodies(selection, moved), 'nudge');
+}
+
+// ---- moving and turning ------------------------------------------------------
+
+/** The transform whose settings are open. */
+export function openTransform(): TransformFeature | undefined {
+  const { openFeature } = editor();
+  const feature = openFeature ? findFeature(doc(), openFeature) : undefined;
+  return feature?.kind === 'transform' ? feature : undefined;
+}
+
+/** The handles to show in the view: in Basic while switched on, in Advanced for an open transform. */
+export function activeTool(): Tool | undefined {
+  const { tool, mode } = editor();
+  if (mode !== 'select') return undefined;
+  if (!useLook.getState().advanced) return tool;
+  return openTransform() && (tool ?? 'translate');
+}
+
+/** Basic switches the handles on or off; Advanced adds a transform to the selected part. */
+export function chooseTool(tool: Tool): void {
+  const { mode, selection, set, notify } = editor();
+  if (!useLook.getState().advanced) {
+    set({ mode: 'select', tool: mode === 'select' && editor().tool === tool ? undefined : tool });
+    return;
+  }
+  if (openTransform()) return set({ tool });
+  const [id, ...others] = selection.filter((s) => !parentOf(doc(), s));
+  if (!id || others.length) return notify('Select one part first, then choose Transform.');
+  const feature = createTransform(id);
+  apply((d) => ({ ...d, features: [...d.features, feature] }));
+  openChange(feature);
+  set({ tool });
+}
+
+/** Opens the settings of a feature that changes a body. */
+export function openChange({ id, target }: ChangeFeature): void {
+  editor().select([target]);
+  editor().set({ mode: 'select', openFeature: id });
+}
+
+/** Changes some settings of a feature. Quick changes of the same ones become one step to undo. */
+export const patchFeature = (id: string, patch: object) =>
+  apply(
+    (d) => ({ ...d, features: d.features.map((f) => (f.id === id ? ({ ...f, ...patch } as Feature) : f)) }),
+    `${id}-${Object.keys(patch).join()}`,
+  );
+
+/** Puts a formula in the place of a number, or a number in the place of a formula. */
+export const setFormula = (id: string, path: string, text: string) =>
+  void change((d) => withFormula(d, id, path, text), undefined, 'The formula');
+
+export const changeVariables = (step: (d: Doc) => Doc) => void change(step, undefined, 'The variable');
+
+export const addVariable = (name: string) => changeVariables((d) => withNewVariable(d, name));
+
+/** Moves a step to another place in the list, if nothing it depends on is in between. */
+export function moveFeature(id: string, to: number): void {
+  const { features } = doc();
+  const feature = features.find((f) => f.id === id);
+  if (!feature || features.indexOf(feature) === to || to < 0 || to >= features.length) return;
+  if (!canStandAt(features, feature, to)) {
+    editor().notify(`${feature.name} cannot go there: it has to come after what it is made from, and before what uses it.`);
+    return;
+  }
+  const others = features.filter((f) => f !== feature);
+  void change((d) => ({ ...d, features: others.toSpliced(to, 0, feature) }), undefined, 'Moving the step');
+}
+
+/** Shows the design as it was after this many steps. */
+export async function rollBack(count?: number): Promise<void> {
+  const { select, set } = editor();
+  select([]);
+  set({ mode: 'select' });
+  await rollTo(count).catch((error: Error) => editor().notify(`Rolling back failed: ${error.message}`));
+}
+
+export function updateTransform(id: string, patch: Partial<Pick<TransformFeature, 'move' | 'turn'>>): void {
+  const feature = findFeature(doc(), id);
+  if (feature?.kind !== 'transform') return;
+  patchFeature(id, patch);
+}
+
+/** Puts bodies where they were dragged to: with the open transform, if it is theirs. */
+export function placeBodies(places: Map<string, Partial<Pick<Body, 'position' | 'rotation'>>>): void {
+  const open = openTransform();
+  const place = open && places.get(open.target);
+  if (open && place) apply(placeByTransform(open.id, place));
+  else apply(mapBodies([...places.keys()], (b) => ({ ...b, ...places.get(b.id) })));
 }
 
 // ---- groups ----------------------------------------------------------------
 
-const GROUP_NAMES: Record<GroupOp, string> = {
+export const GROUP_NAMES: Record<GroupOp, string> = {
   group: 'Group',
   union: 'Union',
   subtract: 'Difference',
   intersect: 'Intersection',
+  pattern: 'Pattern',
 };
 
-export function groupSelection(op: GroupOp) {
-  return guard(GROUP_NAMES[op], async () => {
-    // Selection order matters: subtraction removes the later bodies from the first.
-    const before = doc();
-    const members = selectedBodies().filter((b) => !parentOf(before, b.id));
-    if (members.length < 2) return;
-
-    const ids = members.map((m) => m.id);
-    const inputs = ids.map((id) => recipeFor(before, id));
-    const layout = await call('layout', { op, inputs }, recipeAssets(inputs, before.assets));
-    if (!layout) throw new Error('nothing would be left');
-    if (doc() !== before) throw new Error('the design changed while computing, please retry');
-
-    const first = members.find((m) => !m.hole) ?? members[0];
-    const group: Body = {
-      id: newId(),
-      kind: 'group',
-      op,
-      name: GROUP_NAMES[op],
-      color: first.color,
-      hole: op === 'group' && members.every((m) => m.hole),
-      position: layout.center.map(clean) as Vec3,
-      rotation: [0, 0, 0],
-      size: layout.size.map(clean) as Vec3,
-      naturalSize: layout.size.map(clean) as Vec3,
-      inputs: ids,
-    };
-    const recentred = mapBodies(ids, (b) => ({
-      ...b,
-      position: b.position.map((p, i) => p - layout.center[i]) as Vec3,
-    }));
-    apply((d) => ({ ...recentred(d), features: [...recentred(d).features, group] }));
-    editor().select([group.id]);
-  });
+export async function groupSelection(op: GroupOp): Promise<void> {
+  const inputs = selectedBodies().filter((b) => !parentOf(doc(), b.id)).map((b) => b.id);
+  if (inputs.length < 2) return;
+  const name = GROUP_NAMES[op];
+  let id = '';
+  const step = (d: Doc) => {
+    const made = withGroup(d, { op, inputs, name });
+    id = made.id;
+    return made.doc;
+  };
+  if (await change(step, undefined, name)) editor().select([id]);
 }
 
 export function ungroupSelection(): void {
@@ -275,8 +318,26 @@ export function roundPickedEdges(style: EdgeStyle): void {
   const { selection, pickedEdges } = editor();
   if (selection.length !== 1 || !pickedEdges.length) return;
   const feature = createEdgeFeature(selection[0], pickedEdges, FIRST_AMOUNT, style);
-  void change(selection[0], (d) => ({ ...d, features: [...d.features, feature] }));
-  editor().set({ mode: 'select', pickedEdges: [], openEdges: feature.id });
+  apply((d) => ({ ...d, features: [...d.features, feature] }));
+  editor().set({ mode: 'select', pickedEdges: [], openFeature: feature.id });
+}
+
+/** Adds a face to the picked ones, or takes it out again. */
+export function pickFace(face: FaceRef): void {
+  const { pickedFaces } = editor();
+  const isSame = (other: FaceRef) => JSON.stringify(other) === JSON.stringify(face);
+  const others = pickedFaces.filter((f) => !isSame(f));
+  editor().set({ pickedFaces: others.length < pickedFaces.length ? others : [...pickedFaces, face] });
+}
+
+/** Hollows the selected part out, or tilts its sides, with the faces that are picked. */
+export function changeWithFaces(kind: 'shell' | 'draft'): void {
+  const { selection: [id], pickedFaces } = editor();
+  const [first, ...others] = pickedFaces;
+  if (!id || !first || (kind === 'draft' && !others.length)) return;
+  const feature = kind === 'shell' ? createShell(id, pickedFaces) : createDraft(id, first, others);
+  apply((d) => ({ ...d, features: [...d.features, feature] }));
+  editor().set({ mode: 'select', pickedFaces: [], openFeature: feature.id });
 }
 
 /** The feature that rounds every edge of a body, if it has one. */
@@ -287,10 +348,10 @@ export const allEdgesOf = (d: Doc, bodyId: string): EdgeFeature | undefined =>
 export function roundAllEdges(bodyId: string, amount: number): void {
   const existing = allEdgesOf(doc(), bodyId);
   if (existing && amount > 0) return updateEdges(existing.id, { amount });
-  if (existing) return deleteEdges(existing.id);
+  if (existing) return deleteChange(existing.id);
   if (amount <= 0) return;
   const feature = createEdgeFeature(bodyId, 'all', amount);
-  void change(bodyId, (d) => ({ ...d, features: [...d.features, feature] }), `${bodyId}-edges`);
+  apply((d) => ({ ...d, features: [...d.features, feature] }), `${bodyId}-edges`);
 }
 
 export function updateEdges(
@@ -300,8 +361,7 @@ export function updateEdges(
   const feature = findFeature(doc(), id);
   if (feature?.kind !== 'edges') return;
   const name = patch.style ? { name: EDGE_STYLES[patch.style] } : {};
-  void change(
-    feature.target,
+  apply(
     (d) => ({
       ...d,
       features: d.features.map((f) =>
@@ -312,11 +372,12 @@ export function updateEdges(
   );
 }
 
-export function deleteEdges(id: string): void {
+/** Removes a feature that changes a body; the body stays. */
+export function deleteChange(id: string): void {
   const feature = findFeature(doc(), id);
-  if (feature?.kind !== 'edges') return;
-  if (editor().openEdges === id) editor().set({ openEdges: undefined });
-  void change(feature.target, (d) => ({ ...d, features: d.features.filter((f) => f.id !== id) }));
+  if (!feature || !isChange(feature)) return;
+  if (editor().openFeature === id) editor().set({ openFeature: undefined });
+  apply((d) => ({ ...d, features: d.features.filter((f) => f.id !== id) }));
 }
 
 // ---- arranging -------------------------------------------------------------

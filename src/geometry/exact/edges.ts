@@ -1,5 +1,6 @@
 import type { OcctKernel, ShapeHandle } from 'occt-wasm';
 import type { EdgeRef, Vec3 } from '../../document/types';
+import type { EdgeShape } from '../../document/usedEdges';
 import { edgeFaces, vector, type ExactSolid } from './solid';
 
 /** Faces that meet at less than this angle (degrees) run smoothly into each other. */
@@ -83,4 +84,17 @@ export function findEdges(kernel: OcctKernel, solid: ExactSolid, refs: EdgeRef[]
     };
     return [matches.reduce((a, b) => (distance(b) < distance(a) ? b : a))];
   });
+}
+
+/** The curve of an edge, if it is straight or round. */
+export function edgeShape(kernel: OcctKernel, edge: ShapeHandle): EdgeShape | null {
+  const data = kernel.curveData(edge);
+  const list = (v: { x: number; y: number; z: number }) => vector(v).toArray() as Vec3;
+  const [from, to] = [data.first, data.last].map((t) => list(kernel.curvePointAtParam(edge, t)));
+  if (data.kind === 'line') return { kind: 'line', from, to };
+  if (data.kind !== 'circle') return null;
+  const round = { center: list(data.center), axis: list(data.axis) };
+  return kernel.curveIsClosed(edge)
+    ? { kind: 'circle', ...round, radius: data.radius }
+    : { kind: 'arc', ...round, from, to };
 }

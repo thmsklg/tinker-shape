@@ -11,6 +11,7 @@
     "pictures": "vite build && node scripts/pictures.mjs"
   },
   "dependencies": {
+    "@salusoft89/planegcs": "1.3.0",
     "dejavu-fonts-ttf": "^2.37.3",
     "fflate": "^0.8.4",
     "manifold-3d": "^4.0.0",

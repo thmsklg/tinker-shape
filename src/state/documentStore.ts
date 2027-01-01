@@ -1,22 +1,31 @@
 import { create } from 'zustand';
 import { newId } from '../document/factory';
-import { emptyDoc, type Doc, type Project } from '../document/types';
+import { fitted, whole } from '../document/rollback';
+import { emptyDoc, type Doc, type Feature, type Project } from '../document/types';
 
 const HISTORY_LIMIT = 200;
 const COALESCE_MS = 800;
 
-interface DocumentState {
+/** A design, as far as it is rolled back, and the steps after that. */
+interface Version {
+  doc: Doc;
+  later: Feature[];
+}
+
+interface DocumentState extends Version {
   projectId: string;
   name: string;
-  doc: Doc;
-  past: Doc[];
-  future: Doc[];
+  past: Version[];
+  future: Version[];
   /** Changes sharing a key in quick succession become a single undo step. */
   lastKey?: string;
   lastTime: number;
   /** Counts calls to `load`, to tell loading a design apart from editing it. */
   loads: number;
+  /** Throws if a later step of a design that is rolled back could not follow. */
   apply(change: (doc: Doc) => Doc, coalesceKey?: string): void;
+  /** Shows more or fewer steps, which is no change that could be undone. */
+  roll(version: Version): void;
   undo(): void;
   redo(): void;
   load(project: Project): void;
@@ -30,10 +39,16 @@ export const newProject = (name = 'Untitled design'): Project => ({
   doc: emptyDoc(),
 });
 
+const versionOf = ({ doc, later }: Version): Version => ({ doc, later });
+
+/** The design with all its steps, also while it is rolled back. */
+export const wholeDoc = ({ doc, later }: Version): Doc => whole(doc, later);
+
 export const useDocument = create<DocumentState>()((set) => ({
   projectId: newId(),
   name: 'Untitled design',
   doc: emptyDoc(),
+  later: [],
   past: [],
   future: [],
   lastTime: 0,
@@ -42,6 +57,7 @@ export const useDocument = create<DocumentState>()((set) => ({
     set((state) => {
       const doc = change(state.doc);
       if (doc === state.doc) return state;
+      const later = fitted(state.later, state.doc, doc);
       const now = Date.now();
       const merge =
         coalesceKey !== undefined &&
@@ -49,19 +65,21 @@ export const useDocument = create<DocumentState>()((set) => ({
         now - state.lastTime < COALESCE_MS;
       return {
         doc,
-        past: merge ? state.past : [...state.past, state.doc].slice(-HISTORY_LIMIT),
+        later,
+        past: merge ? state.past : [...state.past, versionOf(state)].slice(-HISTORY_LIMIT),
         future: [],
         lastKey: coalesceKey,
         lastTime: now,
       };
     }),
+  roll: ({ doc, later }) => set({ doc, later, lastKey: undefined }),
   undo: () =>
     set((s) =>
       s.past.length
         ? {
-            doc: s.past[s.past.length - 1],
+            ...s.past[s.past.length - 1],
             past: s.past.slice(0, -1),
-            future: [s.doc, ...s.future],
+            future: [versionOf(s), ...s.future],
             lastKey: undefined,
           }
         : s,
@@ -70,8 +88,8 @@ export const useDocument = create<DocumentState>()((set) => ({
     set((s) =>
       s.future.length
         ? {
-            doc: s.future[0],
-            past: [...s.past, s.doc],
+            ...s.future[0],
+            past: [...s.past, versionOf(s)],
             future: s.future.slice(1),
             lastKey: undefined,
           }
@@ -83,6 +101,7 @@ export const useDocument = create<DocumentState>()((set) => ({
       projectId: project.id,
       name: project.name,
       doc: project.doc,
+      later: [],
       past: [],
       future: [],
       lastKey: undefined,

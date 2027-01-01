@@ -9,10 +9,11 @@ import { exporters, type ExportFormat, type ExportObject } from '../geometry/exp
 import { importMeshes } from '../geometry/importers';
 import { recipeAssets } from '../geometry/recipeAssets';
 import { weld } from '../geometry/weld';
-import { newProject, useDocument } from '../state/documentStore';
+import { newProject, useDocument, wholeDoc } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
 import { saveProject } from '../storage/projectDatabase';
 import { guard, selectedBodies } from './actions';
+import { commit } from './commit';
 import { showWorkspace } from './routes';
 
 /** Reading and writing files: project files, and models in other formats. */
@@ -70,7 +71,9 @@ export function exportAs(format: FileFormat) {
 }
 
 /** Downloads a workspace as a file that can be opened again here or elsewhere. */
-export function saveProjectFile({ name, doc }: Pick<Project, 'name' | 'doc'> = useDocument.getState()) {
+const currentProject = () => ({ name: useDocument.getState().name, doc: wholeDoc(useDocument.getState()) });
+
+export function saveProjectFile({ name, doc }: Pick<Project, 'name' | 'doc'> = currentProject()) {
   download(fileName(PROJECT_EXTENSION, name), serialize(name, doc));
 }
 
@@ -104,7 +107,8 @@ async function importModel(file: File): Promise<void> {
       size: box.getSize(new Vector3()).toArray().map((s) => Math.max(s, MIN_SIZE)) as Vec3,
     });
   }
-  useDocument.getState().apply((d) => ({
+  await commit((d) => ({
+    ...d,
     features: [...d.features, ...bodies],
     assets: { ...d.assets, ...assets },
   }));

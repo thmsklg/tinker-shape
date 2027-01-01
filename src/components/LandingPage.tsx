@@ -9,7 +9,7 @@ import { newProject } from '../state/documentStore';
 import { deleteProject, listProjects, saveProject } from '../storage/projectDatabase';
 import { flush } from '../storage/session';
 import { showSettings } from './Settings';
-import { HomeButton, OpenButton } from './Toolbar';
+import { OpenButton } from './Toolbar';
 
 function Preview({ project }: { project: Project }) {
   const [image, setImage] = useState<string>();
@@ -101,22 +101,19 @@ export function LandingPage() {
   return (
     <div className="ui-window ts-home-page">
       <header className="ui-top ts-top">
-        <HomeButton />
+        <h1>Your designs</h1>
         <span className="ts-spring" />
         <div className="ts-tools">
+          <button className="primary" onClick={() => void create()}>
+            <Icon name="plus" />
+            New design
+          </button>
           <OpenButton label="Open a design file" accept={['.json']} />
           <IconButton icon="cog" label="Settings" onClick={() => void showSettings()} />
         </div>
       </header>
       <main className="ui-content">
         <div className="ui-fade ts-page">
-          <div className="ts-row ts-heading">
-            <h1>Your designs</h1>
-            <button className="primary" onClick={() => void create()}>
-              <Icon name="plus" />
-              New design
-            </button>
-          </div>
           {error && <p role="alert" className="ts-problem">{error}</p>}
           {projects?.length === 0 && <p className="hint">No designs yet. Create one to start modelling.</p>}
           <ul className="ts-cards">

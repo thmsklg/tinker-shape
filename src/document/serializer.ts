@@ -3,21 +3,26 @@ import { isLegacy, migrateLegacy } from './legacy';
 import { emptyDoc, type Doc, type MeshAsset } from './types';
 
 const FORMAT = 'tinker-shape';
-const VERSION = 1;
+/**
+ * 2 added transforms, 3 sketches and extrusions, 4 everything else made from sketches, shells,
+ * drafts, patterns and variables. Older files need no change: what they lack is measured when needed.
+ */
+const VERSION = 4;
 
 /** Drops mesh data that no feature refers to any more. */
-export function pruneAssets({ features, assets }: Doc): Doc {
+export function pruneAssets({ features, assets, ...others }: Doc): Doc {
   const used = features.flatMap((f) => (isBody(f) && f.kind === 'mesh' ? [f.assetId] : []));
-  return { features, assets: Object.fromEntries(used.map((id) => [id, assets[id]])) };
+  return { ...others, features, assets: Object.fromEntries(used.map((id) => [id, assets[id]])) };
 }
 
 export function serialize(name: string, doc: Doc, extra: object = {}): string {
-  const { features, assets } = pruneAssets(doc);
+  const { features, assets, variables } = pruneAssets(doc);
   return JSON.stringify({
     format: FORMAT,
     version: VERSION,
     ...extra,
     name,
+    variables,
     features,
     assets: Object.fromEntries(
       Object.entries(assets).map(([id, a]) => [
@@ -49,6 +54,7 @@ export function deserialize(text: string): { name: string; doc: Doc } {
       ...emptyDoc(),
       features: legacy ? migrateLegacy(data.nodes) : data.features,
       assets: Object.fromEntries(assets),
+      ...(Array.isArray(data.variables) && { variables: data.variables }),
     },
   };
 }

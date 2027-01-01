@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { showShortcuts } from '../app/shortcuts';
 import { Dropdown, Segmented, StylePicker, UI } from '../kit/react/kit';
 import type { ThemeMode } from '../kit/react/ui';
+import { useEditor } from '../state/editorStore';
 import { useLook } from '../state/lookStore';
 
 const THEMES: { value: ThemeMode; label: string }[] = [
@@ -10,6 +11,7 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'oled', label: 'Black' },
 ];
+const VERSION: string = import.meta.env.APP_VERSION;
 const SIZES = UI.SCALES.map((value) => ({ value, label: `${value}%` }));
 
 function SettingsForm() {
@@ -42,22 +44,28 @@ function SettingsForm() {
         </div>
       </div>
       <StylePicker value={style} skip={['rows']} onChange={(v) => useLook.setState({ style: v })} />
+      <span className="hint">{VERSION ? `TinkerShape ${VERSION}` : 'TinkerShape, development build'}</span>
     </>
   );
 }
 
 /** Every setting applies and is saved straight away, so there is nothing to confirm. */
-export async function showSettings(): Promise<void> {
+export async function showSettings(inEditor = false): Promise<void> {
   let root: ReturnType<typeof createRoot> | undefined;
   const next = await UI.openDialog({
     title: 'Settings',
     html: '<div class="ts-settings"></div>',
-    actions: [{ label: 'Keyboard shortcuts', value: 'shortcuts' }, { label: 'Close', value: null }],
+    actions: [
+      ...(inEditor ? [{ label: 'Arrange the toolbar', value: 'toolbar' }] : []),
+      { label: 'Keyboard shortcuts', value: 'shortcuts' },
+      { label: 'Close', value: null },
+    ],
     onOpen: (box) => {
       root = createRoot(box.querySelector('.ts-settings')!);
       root.render(<SettingsForm />);
     },
   });
   root?.unmount();
+  if (next === 'toolbar') useEditor.getState().set({ customising: true });
   if (next === 'shortcuts') await showShortcuts();
 }

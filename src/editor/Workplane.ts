@@ -17,7 +17,8 @@ export class Workplane {
   readonly object = new THREE.Group();
   private drawn = '';
 
-  update({ origin, normal }: Placement, snap: number): void {
+  /** `turn` is how the grid lies on the plane, where something else decides that. */
+  update({ origin, normal }: Placement, snap: number, turn?: THREE.Quaternion): void {
     const step = Math.max(snap, FINEST_STEP);
     const color = themeColour('--text');
     const wanted = `${step} ${color.getHexString()}`;
@@ -27,7 +28,8 @@ export class Workplane {
       this.object.add(this.lines(step, color, 0.09, 2 * DEPTH), this.lines(MAJOR_STEP, color, 0.2, DEPTH));
     }
     this.object.position.set(...origin);
-    this.object.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...normal));
+    if (turn) this.object.quaternion.copy(turn);
+    else this.object.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...normal));
   }
 
   private lines(step: number, color: THREE.Color, opacity: number, depth: number) {

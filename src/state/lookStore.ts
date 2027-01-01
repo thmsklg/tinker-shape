@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { StyleChoice, ThemeMode } from '../kit/react/ui';
+import type { Bar, Layout } from './toolbars';
 
 /** How the app looks and how much of it is shown. */
 export interface Look {
@@ -15,6 +16,19 @@ export interface Look {
   advanced: boolean;
   /** Whether the left panel is shown. */
   sidebar: boolean;
+  /** Whether Advanced shows the variable table on the right. */
+  variables: boolean;
+  /** The toolbars the user has arranged; the others are as they come. */
+  toolbars: Partial<Record<Bar, Layout>>;
 }
 
-export const useLook = create<Look>()(() => ({ theme: 'system', accent: 'green', scale: 100, advanced: false, sidebar: true }));
+export const useLook = create<Look>()(() => ({
+  theme: 'system',
+  accent: 'green',
+  style: { style: 'compact', parts: {} },
+  scale: 100,
+  advanced: false,
+  sidebar: true,
+  variables: false,
+  toolbars: {},
+}));

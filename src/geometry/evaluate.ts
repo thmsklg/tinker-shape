@@ -1,17 +1,21 @@
 import type { ManifoldToplevel } from 'manifold-3d';
-import type { OcctKernel, ShapeHandle } from 'occt-wasm';
+import type { Mesh, OcctKernel, ShapeHandle } from 'occt-wasm';
 import type { Font } from 'opentype.js';
+import { Matrix4 } from 'three';
 import { maxEdgeAmount } from '../document/edges';
 import { recipeKey, type Recipe } from '../document/features';
-import type { GroupLayout } from '../document/operations';
+import type { EdgeShape } from '../document/usedEdges';
+import type { FlatFace } from '../document/settle';
 import { bodyMatrix } from '../document/transform';
 import type {
-  Body, EdgeFeature, EdgeRef, GroupOp, MeshAsset, Vec3,
+  Body, Box, EdgeFeature, EdgeRef, FaceRef, GroupOp, MeshAsset, ShapeChange, Vec3,
 } from '../document/types';
-import { edgeRefs, findEdges, realEdges, sharpEdges } from './exact/edges';
+import { edgeRefs, edgeShape, findEdges, realEdges, sharpEdges } from './exact/edges';
+import { faceRefs, findFaces, flatness } from './exact/faces';
+import { centred, raw } from './exact/made';
 import { primitive } from './exact/primitives';
 import {
-  changeEdges, cut, flip, fuse, intersect, isEmpty, place, stretch, type ExactSolid,
+  changeEdges, cut, exact, flip, fuse, hollow, intersect, isEmpty, place, stretch, tilt, type ExactSolid,
 } from './exact/solid';
 import {
   cutMeshes, fuseMeshes, importedMesh, intersectMeshes, meshData, meshToManifold, placeMesh,
@@ -50,7 +54,15 @@ export interface EdgeLine {
 export interface BodyMesh extends MeshAsset {
   problems: Problem[];
   /** Only for exact solids; triangle meshes have neither true normals nor known edges. */
-  exact?: { normals: Float32Array; edges: EdgeLine[] };
+  exact?: { normals: Float32Array; edges: EdgeLine[]; faces: FaceArea[] };
+}
+
+/** The triangles that show one face, and where it lies if it is flat. */
+export interface FaceArea {
+  ref: FaceRef;
+  first: number;
+  count: number;
+  flat?: FlatFace;
 }
 
 export interface Bounds {
@@ -88,16 +100,52 @@ export class Evaluator {
     });
   }
 
-  /** Where a group of `inputs` would sit and how big it would be, or null if nothing is left. */
-  layout(op: GroupOp, inputs: Recipe[], assets: Assets): GroupLayout | null {
+  /**
+   * The box around what a body is made from, before it is centred and stretched: for a group among
+   * its inputs, else in its first sketch. Null if nothing is left.
+   */
+  box(recipe: Recipe, assets: Assets): Box | null {
     return this.request(() => {
-      const { solid } = this.combined(op, inputs, assets);
+      const { body } = recipe;
+      const { solid } = body.kind === 'group' ? this.combined(recipe, assets) : this.raw(recipe);
       const { min, max } = this.boundsOf(solid);
       if (min.some((v, i) => v >= max[i])) return null;
       return {
         center: min.map((v, i) => (v + max[i]) / 2) as Vec3,
         size: min.map((v, i) => max[i] - v) as Vec3,
       };
+    });
+  }
+
+  /** A flat face in its body's coordinates, or null if it is curved. */
+  face(recipe: Recipe, ref: FaceRef, assets: Assets): FlatFace | null {
+    return this.request(() => {
+      const { solid } = this.body(recipe, assets);
+      if (solid.kind === 'mesh') return null;
+      const { occt } = this.kernels;
+      const from = occt.checkpoint();
+      try {
+        const [face] = findFaces(occt, solid, [unmirrored(ref, recipe.body.mirror)]);
+        return flatness(occt, occt.getSubShapes(solid.shape, 'face')[face]) ?? null;
+      } finally {
+        occt.releaseSince(from);
+      }
+    });
+  }
+
+  /** An edge in its body's coordinates, or null if it is neither straight nor round. */
+  edge(recipe: Recipe, ref: EdgeRef, assets: Assets): EdgeShape | null {
+    return this.request(() => {
+      const { solid } = this.body(recipe, assets);
+      if (solid.kind === 'mesh') return null;
+      const { occt } = this.kernels;
+      const from = occt.checkpoint();
+      try {
+        const found = findEdges(occt, solid, [unmirrored(ref, recipe.body.mirror)]);
+        return found.length === 1 ? edgeShape(occt, found[0].handle) : null;
+      } finally {
+        occt.releaseSince(from);
+      }
     });
   }
 
@@ -219,11 +267,11 @@ export class Evaluator {
 
   private unmirrored(recipe: Recipe, assets: Assets): Built {
     return this.cached(recipeKey(recipe), () => {
-      const feature = recipe.edges.at(-1);
-      if (!feature) return this.unrounded(recipe, assets);
-      const before = this.unmirrored({ ...recipe, edges: recipe.edges.slice(0, -1) }, assets);
+      const feature = recipe.changes.at(-1);
+      if (!feature) return this.unchanged(recipe, assets);
+      const before = this.unmirrored({ ...recipe, changes: recipe.changes.slice(0, -1) }, assets);
       try {
-        return { ...before, solid: this.withEdges(before.solid, feature, recipe.body) };
+        return { ...before, solid: this.changed(before.solid, feature, recipe.body) };
       } catch (error) {
         const problem = { featureId: feature.id, message: messageOf(error) };
         return { ...before, problems: [...before.problems, problem] };
@@ -231,15 +279,33 @@ export class Evaluator {
     });
   }
 
-  private unrounded({ body, inputs }: Recipe, assets: Assets): Built {
+  /** What the sketches of a body make, where they make it. */
+  private raw({ body, sections, axis, path }: Recipe): Built {
+    const { size, ...made } = body as Body & { box?: Box };
+    delete made.box;
+    // How much it is stretched or moved afterwards does not change what is made.
+    const recipe = {
+      body: { ...made, size: body.kind === 'extrude' ? size : [1, 1, 1] }, changes: [], inputs: [], sections, axis, path,
+    } as Recipe;
+    return this.cached(`raw ${recipeKey(recipe)}`, () => ({
+      solid: this.scoped(() => raw(this.kernels.occt, recipe)), problems: [],
+    }));
+  }
+
+  private unchanged(recipe: Recipe, assets: Assets): Built {
+    const { body } = recipe;
     const { occt, manifold, font } = this.kernels;
     if (body.kind === 'mesh') {
       return { solid: importedMesh(manifold, assets[body.assetId], body.size), problems: [] };
     }
+    if ('sketch' in body) {
+      const { solid, problems } = this.raw(recipe);
+      return { solid: this.scoped(() => centred(occt, recipe, solid as ExactSolid)), problems };
+    }
     if (body.kind !== 'group') {
       return { solid: this.scoped(() => primitive(occt, font, body)), problems: [] };
     }
-    const { solid, problems } = this.combined(body.op, inputs, assets);
+    const { solid, problems } = this.combined(recipe, assets);
     const factor = body.size.map((s, i) => s / body.naturalSize[i]) as Vec3;
     if (factor.every((f) => f === 1)) return { solid, problems };
     return {
@@ -251,15 +317,23 @@ export class Evaluator {
     };
   }
 
-  private combined(op: GroupOp, inputs: Recipe[], assets: Assets): Built {
-    const key = [op, ...inputs.flatMap((r) => [
+  private combined({ body, inputs, copies }: Recipe, assets: Assets): Built {
+    if (body.kind !== 'group') throw new Error('this is not a group');
+    const { op } = body;
+    const key = [op, copies, ...inputs.flatMap((r) => [
       recipeKey(r), r.body.position, r.body.rotation, r.body.hole,
     ])];
     return this.cached(JSON.stringify(key), () => {
       const built = inputs.map((input) => this.body(input, assets));
-      const solids = built.map((b) => b.solid);
-      const matrices = inputs.map((r) => bodyMatrix(r.body));
+      let solids = built.map((b) => b.solid);
+      let matrices = inputs.map((r) => bodyMatrix(r.body));
       const holes = inputs.map((r) => r.body.hole);
+      if (copies) {
+        const [solid] = solids;
+        const [at] = matrices;
+        solids = copies.map((_, i) => copyOf(solid, i));
+        matrices = copies.map((m) => new Matrix4().fromArray(m).multiply(at));
+      }
       return {
         solid: solids.every((s) => s.kind === 'exact')
           ? this.combineExact(op, solids, matrices, holes)
@@ -315,6 +389,34 @@ export class Evaluator {
     } finally {
       for (const solid of [...placed, ...steps]) if (solid !== result) solid.manifold.delete();
     }
+  }
+
+  private changed(solid: Solid, feature: ShapeChange, body: Body): Solid {
+    if (feature.kind === 'edges') return this.withEdges(solid, feature, body);
+    if (solid.kind === 'mesh') throw new Error('an imported mesh has no faces to do this with');
+    const { occt } = this.kernels;
+    const { id, kind } = feature;
+    return this.scoped(() => {
+      const faces = new Set(findFaces(occt, solid, feature.faces));
+      if (!faces.size) throw new Error('no face has been picked');
+      const handles = occt.getSubShapes(solid.shape, 'face');
+      const neutral = kind === 'draft' && flatness(occt, handles[findFaces(occt, solid, [feature.neutral])[0]]);
+      if (kind === 'draft' && !neutral) throw new Error('the face that keeps its size has to be flat');
+      try {
+        const result =
+          kind === 'shell'
+            ? hollow(occt, solid, faces, { feature: id, thickness: feature.thickness })
+            : tilt(occt, solid, faces, { feature: id, degrees: feature.angle, neutral: neutral as FlatFace });
+        if (occt.isValid(result.shape) && !isEmpty(occt, result)) return result;
+      } catch {
+        // Reported below in words that help; the kernel's own message names internals.
+      }
+      throw new Error(
+        kind === 'shell'
+          ? `there is no room for walls of ${feature.thickness} mm`
+          : `these faces cannot be tilted by ${feature.angle}°`,
+      );
+    });
   }
 
   private withEdges(solid: Solid, feature: EdgeFeature, body: Body): Solid {
@@ -374,11 +476,29 @@ export class Evaluator {
     const { occt } = this.kernels;
     const from = occt.checkpoint();
     try {
-      const { positions, normals, indices } = occt.meshShape(solid.shape, PRECISION);
-      return { positions, indices, exact: { normals, edges: this.edgeLines(solid, mirror) } };
+      const mesh = occt.meshShape(solid.shape, PRECISION);
+      const { positions, normals, indices } = mesh;
+      const faces = this.faceAreas(solid, mirror, mesh);
+      return { positions, indices, exact: { normals, edges: this.edgeLines(solid, mirror), faces } };
     } finally {
       occt.releaseSince(from);
     }
+  }
+
+  private faceAreas(
+    solid: ExactSolid,
+    mirror: Body['mirror'],
+    { faceGroups = new Int32Array(), faceGroupsIndexed = new Int32Array() }: Mesh,
+  ): FaceArea[] {
+    const { occt } = this.kernels;
+    const handles = occt.getSubShapes(solid.shape, 'face');
+    const refs = faceRefs(occt, solid).map((ref) => unmirrored(ref, mirror));
+    return Array.from(faceGroupsIndexed, (face, group): FaceArea => {
+      // Counted in corners, three to a triangle.
+      const [first, count] = Array.from(faceGroups.slice(group * 3, group * 3 + 2), (n) => n / 3);
+      const flat = flatness(occt, handles[face]);
+      return { ref: refs[face], first, count, ...(flat && { flat }) };
+    });
   }
 
   private edgeLines(solid: ExactSolid, mirror: Body['mirror']): EdgeLine[] {
@@ -386,10 +506,7 @@ export class Evaluator {
     const lines = occt.wireframe(solid.shape, { source: 'triangulation' });
     const sharp = sharpEdges(occt, solid);
     // Edge features apply before mirroring, so places are given as they were then.
-    const refs = edgeRefs(occt, solid, sharp).map((ref) => ({
-      ...ref,
-      ...(ref.at && { at: ref.at.map((v, i) => (mirror?.[i] ? 1 - v : v)) as Vec3 }),
-    }));
+    const refs = edgeRefs(occt, solid, sharp).map((ref) => unmirrored(ref, mirror));
     const refOf = new Map(sharp.map((edge, i) => [edge.index, refs[i]]));
     const real = new Set(realEdges(occt, solid).map((edge) => edge.index));
 
@@ -405,6 +522,18 @@ export class Evaluator {
   }
 }
 
+/** Where something was before its body was mirrored, as that comes after all other changes. */
+const unmirrored = <R extends { at?: Vec3 }>(ref: R, mirror: Body['mirror']): R => ({
+  ...ref,
+  ...(ref.at && { at: ref.at.map((v, i) => (mirror?.[i] ? 1 - v : v)) as Vec3 }),
+});
+
+/** A solid again, its faces told apart from those of the first. */
+const copyOf = (solid: Solid, index: number): Solid =>
+  solid.kind === 'mesh' || !index
+    ? solid
+    : exact(solid.shape, solid.faces.map((names) => names.map((name) => `${name}*${index}`)));
+
 /** What each kind of group does, whichever kernel does the work. */
 function combine<S>(
   op: GroupOp,
@@ -418,7 +547,7 @@ function combine<S>(
 ): S {
   if (op === 'intersect') return intersect(solids);
   if (op === 'subtract') return cut(solids[0], solids.slice(1));
-  if (op === 'union') return fuse(solids);
+  if (op === 'union' || op === 'pattern') return fuse(solids);
   const solid = solids.filter((_, i) => !holes[i]);
   const hole = solids.filter((_, i) => holes[i]);
   // A group made only of holes is itself a hole, shaped like their union.

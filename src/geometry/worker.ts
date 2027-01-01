@@ -28,8 +28,12 @@ async function handle(request: Request): Promise<unknown> {
       return evaluator.mesh(request.recipe, request.assets);
     case 'bounds':
       return evaluator.bounds(request.recipe, request.assets);
-    case 'layout':
-      return evaluator.layout(request.op, request.inputs, request.assets);
+    case 'box':
+      return evaluator.box(request.recipe, request.assets);
+    case 'face':
+      return evaluator.face(request.recipe, request.face, request.assets);
+    case 'edge':
+      return evaluator.edge(request.recipe, request.edge, request.assets);
     case 'step':
       return evaluator.step(request.bodies, request.assets);
     case 'textAspect':

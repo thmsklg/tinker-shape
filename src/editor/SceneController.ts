@@ -1,22 +1,27 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { addShape, pickEdge } from '../app/actions';
-import { visibleBodies } from '../document/features';
-import { mapBodies } from '../document/operations';
+import { activeTool, addShape, pickEdge, pickFace, placeBodies } from '../app/actions';
+import { openSketch, sketchOn, takeEdge } from '../app/sketching';
+import { findFeature, findSketch, madeFrom, visibleBodies } from '../document/features';
+import { onPlane, planeTurn, pointsOf } from '../document/sketch';
 import { clean, toQuaternion, toRotation } from '../document/transform';
-import type { Body, PrimitiveKind, Vec3 } from '../document/types';
+import type { Body, EdgeRef, PrimitiveKind, SketchFeature, Vec3 } from '../document/types';
 import { UI } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
-import { GROUND, useEditor, type ViewControls, type ViewName } from '../state/editorStore';
+import { GROUND, PICKS_FACES, useEditor, type ViewControls, type ViewName, type Workplane as Placement } from '../state/editorStore';
+import { useSketch } from '../state/sketchStore';
+import { useLook } from '../state/lookStore';
 import { createLights, createRenderer, HOME_DIRECTION } from './appearance';
 import { AxisButtons } from './AxisButtons';
 import { BodyViews } from './BodyViews';
 import { onThemeChange } from './colours';
 import { EdgePicker } from './EdgePicker';
+import { FaceMarks, type MarkedFace } from './FaceMarks';
 import { Projection } from './Projection';
 import { Ruler } from './Ruler';
 import { DRAG_THRESHOLD_PX, SizeHandles } from './SizeHandles';
+import { SketchPad } from './SketchPad';
 import { ValueEditor } from './ValueEditor';
 import { ViewCube } from './ViewCube';
 import { UP, Workplane } from './Workplane';
@@ -31,6 +36,9 @@ const HOME_DISTANCE = 260;
 /** The least a view shows around the middle of the design (mm). */
 const SMALLEST_RADIUS = 50;
 
+/** Whether a click takes an edge of a part into the open sketch. */
+const isTakingEdges = () => useEditor.getState().mode === 'sketch' && useSketch.getState().tool === 'edge';
+
 /** A body as it was when a drag began. */
 interface Start {
   id: string;
@@ -41,6 +49,8 @@ interface Start {
 
 type Gesture =
   | { kind: 'click'; x: number; y: number }
+  /** Something in the open sketch is held. */
+  | { kind: 'draw'; x: number; y: number; moved: boolean }
   | {
       kind: 'move';
       x: number;
@@ -90,6 +100,12 @@ export class SceneController implements ViewControls {
   private workplane = new Workplane();
   private edges: EdgePicker;
   private ruler: Ruler;
+  private faces = new FaceMarks();
+  /** The face under the pointer, while faces are picked. */
+  private hoveredFace?: MarkedFace;
+  private sketches: SketchPad;
+  /** The part whose edges can be taken into the sketch: the last one under the pointer. */
+  private edgeBody?: string;
   private sizes: SizeHandles;
   private axisButtons: AxisButtons;
   private values: ValueEditor;
@@ -108,6 +124,7 @@ export class SceneController implements ViewControls {
     this.edges = new EdgePicker(this.projection);
     this.ruler = new Ruler(this.projection);
     this.values = new ValueEditor(host);
+    this.sketches = new SketchPad(this.projection, this.values);
     this.cube = new ViewCube(cubeHost, (view) => this.setView(view));
     this.axisButtons = new AxisButtons(this.projection);
     this.sizes = new SizeHandles(this.projection, this.values, {
@@ -126,7 +143,7 @@ export class SceneController implements ViewControls {
     this.camera.up.copy(UP);
     this.scene.add(
       ...createLights(), this.workplane.object, this.bodies.object, this.edges.object,
-      this.ruler.object, this.pivot,
+      this.faces.object, this.ruler.object, this.sketches.object, this.pivot,
     );
 
     // Registered before the controls so it can claim presses on bodies first.
@@ -159,6 +176,11 @@ export class SceneController implements ViewControls {
       onThemeChange(() => this.sync()),
       useDocument.subscribe(() => this.sync()),
       useEditor.subscribe(() => this.sync()),
+      useLook.subscribe(() => this.sync()),
+      useSketch.subscribe(() => {
+        this.syncSketches();
+        this.syncEdges();
+      }),
     );
 
     this.setView('home');
@@ -167,6 +189,7 @@ export class SceneController implements ViewControls {
       this.liftGizmo();
       this.renderer.render(this.scene, this.camera);
       this.ruler.place();
+      this.sketches.place();
       this.sizes.place();
       this.placeAxisButtons();
       this.cube.turn(this.camera);
@@ -178,7 +201,7 @@ export class SceneController implements ViewControls {
     this.cleanup.forEach((f) => f());
     this.values.close();
     const parts = [
-      this.bodies, this.workplane, this.edges, this.ruler, this.sizes, this.axisButtons,
+      this.bodies, this.workplane, this.edges, this.faces, this.ruler, this.sketches, this.sizes, this.axisButtons,
       this.gizmo, this.orbit, this.cube, this.renderer,
     ];
     parts.forEach((part) => part.dispose());
@@ -217,6 +240,19 @@ export class SceneController implements ViewControls {
     this.orbit.update();
   }
 
+  face(sketch: SketchFeature): void {
+    const around = new THREE.Box3().setFromPoints(
+      pointsOf(sketch).map(({ at }) => new THREE.Vector3(...onPlane(sketch.plane, at))),
+    );
+    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(planeTurn(sketch.plane));
+    // Not quite straight down, or the camera would not know which way is up.
+    normal.y -= POLE_GAP;
+    const radius = Math.max(around.getSize(new THREE.Vector3()).length() / 2, SMALLEST_RADIUS);
+    around.getCenter(this.orbit.target);
+    this.camera.position.copy(this.orbit.target).addScaledVector(normal.normalize(), radius * 3.2);
+    this.orbit.update();
+  }
+
   turn(right: number, up: number): void {
     const offset = this.camera.position.clone().sub(this.orbit.target);
     const fromUp = offset.angleTo(UP);
@@ -250,9 +286,19 @@ export class SceneController implements ViewControls {
 
   // ---- document → scene ---------------------------------------------------
 
+  /** The open sketch, and those that nothing has been made from yet. Basic shows none. */
+  private syncSketches(): void {
+    const { doc } = useDocument.getState();
+    const open = openSketch();
+    const others = doc.features.flatMap((f) =>
+      f.kind === 'sketch' && f.id !== open?.id && !madeFrom(doc, f.id).length ? (findSketch(doc, f.id) ?? []) : [],
+    );
+    this.sketches.update(open, useLook.getState().advanced ? others : []);
+  }
+
   private sync(): void {
     const { doc } = useDocument.getState();
-    const { selection, pickedEdges, workplane, mode, snap } = useEditor.getState();
+    const { selection, workplane, mode, snap } = useEditor.getState();
 
     const context = [doc, selection, mode];
     if (context.some((value, i) => value !== this.context[i])) this.values.close();
@@ -260,16 +306,64 @@ export class SceneController implements ViewControls {
 
     // While edges are picked, only those are coloured.
     this.bodies.sync(doc, mode === 'edges' ? [] : selection);
-    this.workplane.update(workplane, snap);
-    this.edges.update(
-      mode === 'edges' && selection.length === 1 ? this.bodies.get(selection[0]) : undefined,
-      pickedEdges,
-    );
+    this.workplane.update(workplane, snap, mode === 'sketch' ? planeTurn(workplane) : undefined);
+    this.syncSketches();
+    this.syncEdges();
+    this.syncFaces();
     if (mode !== 'ruler') this.ruler.clear();
     this.canvas.style.cursor = mode === 'workplane' || mode === 'ruler' ? 'crosshair' : '';
 
     // Leave the gizmo alone while the user is holding it.
     if (!this.gizmo.dragging) this.attachGizmo();
+  }
+
+  /** Shows the edges that can be picked: to be rounded, or to be used in a sketch. */
+  private syncEdges(): void {
+    const { mode, selection, pickedEdges } = useEditor.getState();
+    if (!isTakingEdges()) this.edgeBody = undefined;
+    const id = mode === 'edges' && selection.length === 1 ? selection[0] : this.edgeBody;
+    this.edges.update(id === undefined ? undefined : this.bodies.get(id), pickedEdges);
+  }
+
+  /** Finds the edge under the pointer that the sketch could use. */
+  private edgeAt(raycaster: THREE.Raycaster): { body: string; edge: EdgeRef } | undefined {
+    const hit = this.bodies.hit(raycaster);
+    this.edgeBody = (hit?.object.userData.id as string | undefined) ?? this.edgeBody;
+    this.syncEdges();
+    const edge = this.edges.pick(raycaster, hit?.distance);
+    return edge && this.edgeBody !== undefined ? { body: this.edgeBody, edge } : undefined;
+  }
+
+  /** Colours the faces that are picked, and the one that would be. */
+  private syncFaces(): void {
+    const { mode, selection, pickedFaces } = useEditor.getState();
+    if (!PICKS_FACES.includes(mode)) this.hoveredFace = undefined;
+    const view = pickedFaces.length ? this.bodies.get(selection[0]) : undefined;
+    const isPicked = (ref: object) => pickedFaces.some((f) => JSON.stringify(f) === JSON.stringify(ref));
+    const picked = view?.data?.exact?.faces.filter((area) => isPicked(area.ref)).map((area) => ({ view, area })) ?? [];
+    this.faces.show([...picked, ...(this.hoveredFace ? [this.hoveredFace] : [])]);
+  }
+
+  /** The face of a part under the pointer. Imported models have none. */
+  private faceAt(raycaster: THREE.Raycaster): MarkedFace | undefined {
+    const hit = this.bodies.hit(raycaster);
+    const view = hit && this.bodies.get(hit.object.userData.id as string);
+    const triangle = hit?.faceIndex ?? -1;
+    const area = view?.data?.exact?.faces.find(({ first, count }) => triangle >= first && triangle < first + count);
+    return view && area && { view, area };
+  }
+
+  /** A flat face as a place to put things, with its middle as the origin. */
+  private planeOf({ view, area }: MarkedFace): Placement | undefined {
+    if (!area.flat) return undefined;
+    const { mesh } = view;
+    mesh.updateMatrixWorld();
+    const rounded = (v: THREE.Vector3) => v.toArray().map(clean) as Vec3;
+    return {
+      origin: rounded(new THREE.Vector3(...area.flat.origin).applyMatrix4(mesh.matrixWorld)),
+      normal: rounded(new THREE.Vector3(...area.flat.normal).transformDirection(mesh.matrixWorld)),
+      on: { body: view.id, face: area.ref },
+    };
   }
 
   private starts(ids = useEditor.getState().selection): Start[] {
@@ -285,12 +379,14 @@ export class SceneController implements ViewControls {
 
   /** The one selected body, whose dimensions are shown. */
   private sizeTarget() {
-    const { selection, mode, tool, openEdges } = useEditor.getState();
-    if (openEdges || mode !== 'select' || selection.length !== 1) return null;
-    const body = visibleBodies(useDocument.getState().doc).find((b) => b.id === selection[0]);
+    const { selection, mode, openFeature } = useEditor.getState();
+    const { doc } = useDocument.getState();
+    const isOpen = openFeature !== undefined && findFeature(doc, openFeature) !== undefined;
+    if (isOpen || mode !== 'select' || selection.length !== 1) return null;
+    const body = visibleBodies(doc).find((b) => b.id === selection[0]);
     const view = body && this.bodies.get(body.id);
     // While rotating, the knobs would sit on top of the rotation rings.
-    return body && view ? { body, view, resizable: tool !== 'rotate' } : null;
+    return body && view ? { body, view, resizable: activeTool() !== 'rotate' } : null;
   }
 
   private placeAxisButtons(): void {
@@ -310,9 +406,10 @@ export class SceneController implements ViewControls {
   // ---- gizmo --------------------------------------------------------------
 
   private attachGizmo(): void {
-    const { tool, mode, angleSnap, openEdges } = useEditor.getState();
+    const { angleSnap } = useEditor.getState();
+    const tool = activeTool();
     const starts = this.starts();
-    if (openEdges || !starts.length || mode !== 'select') {
+    if (!tool || !starts.length) {
       this.gizmo.detach();
       return;
     }
@@ -332,7 +429,7 @@ export class SceneController implements ViewControls {
 
   /** Move arrows float above the selection, so the body stays free for direct dragging. */
   private liftGizmo(): void {
-    if (useEditor.getState().tool !== 'translate' || !this.gizmo.object || this.gizmo.dragging) return;
+    if (activeTool() !== 'translate' || !this.gizmo.object || this.gizmo.dragging) return;
     const starts = this.starts();
     if (!starts.length) return;
     const lift = GIZMO_LIFT_PX * this.projection.perPixel(this.pivot.position);
@@ -347,9 +444,9 @@ export class SceneController implements ViewControls {
 
   /** Where the bodies would be if the gizmo were released now. */
   private gizmoResult(): Map<string, Partial<Body>> {
-    const { tool, snap } = useEditor.getState();
+    const { snap } = useEditor.getState();
     const toVec3 = (v: THREE.Vector3) => v.toArray().map(clean) as Vec3;
-    if (tool === 'translate') {
+    if (activeTool() === 'translate') {
       const snapped = (v: number) => clean(snap ? Math.round(v / snap) * snap : v);
       const delta = this.pivot.position.clone().sub(this.pivotStart.position);
       delta.set(snapped(delta.x), snapped(delta.y), snapped(delta.z));
@@ -390,10 +487,7 @@ export class SceneController implements ViewControls {
       ),
     );
     this.gizmoStarts = [];
-    if (changed) {
-      const place = mapBodies([...result.keys()], (b) => ({ ...b, ...result.get(b.id) }) as Body);
-      useDocument.getState().apply(place);
-    }
+    if (changed) placeBodies(result);
     // mouseUp fires while `dragging` is still true.
     queueMicrotask(() => this.sync());
   };
@@ -442,8 +536,15 @@ export class SceneController implements ViewControls {
     this.values.commit();
     if (event.button !== 0 || this.gizmo.axis) return;
     const { mode, selection, toggle, select, workplane } = useEditor.getState();
+    if (mode === 'sketch') {
+      const isHeld = this.sketches.press(this.aim(event).ray);
+      this.orbit.enabled = !isHeld;
+      const at = { x: event.clientX, y: event.clientY };
+      this.gesture = isHeld ? { kind: 'draw', ...at, moved: false } : { kind: 'click', ...at };
+      return;
+    }
     const hit = this.bodies.hit(this.aim(event));
-    if (mode === 'workplane' || mode === 'ruler' || mode === 'edges' || !hit) {
+    if (mode === 'workplane' || mode === 'ruler' || mode === 'edges' || PICKS_FACES.includes(mode) || !hit) {
       this.gesture = { kind: 'click', x: event.clientX, y: event.clientY };
       return;
     }
@@ -479,6 +580,24 @@ export class SceneController implements ViewControls {
 
   private onPointerMove = (event: PointerEvent): void => {
     const { gesture } = this;
+    if (!gesture && event.target === this.canvas && useEditor.getState().mode === 'sketch') {
+      const raycaster = this.aim(event);
+      const cursor = this.sketches.move(raycaster.ray);
+      const isOver = isTakingEdges() && this.edgeAt(raycaster) && this.edges.hover(raycaster, this.bodies.hit(raycaster)?.distance);
+      this.canvas.style.cursor = isOver ? 'pointer' : cursor;
+    }
+    if (gesture?.kind === 'draw') {
+      gesture.moved ||= Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= DRAG_THRESHOLD_PX;
+      if (gesture.moved) this.sketches.drag(this.aim(event).ray);
+      return;
+    }
+    if (!gesture && event.target === this.canvas && PICKS_FACES.includes(useEditor.getState().mode)) {
+      const face = this.faceAt(this.aim(event));
+      const isUsable = face && (useEditor.getState().mode !== 'plane' || face.area.flat);
+      this.hoveredFace = isUsable ? face : undefined;
+      this.canvas.style.cursor = isUsable ? 'pointer' : '';
+      this.syncFaces();
+    }
     if (!gesture && event.target === this.canvas && useEditor.getState().mode === 'edges') {
       const raycaster = this.aim(event);
       const isOver = this.edges.hover(raycaster, this.bodies.hit(raycaster)?.distance);
@@ -514,10 +633,14 @@ export class SceneController implements ViewControls {
         this.sync();
         return;
       }
-      const moved = (b: Body) =>
-        b.position.map((p, i) => clean(p + delta.getComponent(i))) as Vec3;
-      const ids = gesture.starts.map((s) => s.id);
-      useDocument.getState().apply(mapBodies(ids, (b) => ({ ...b, position: moved(b) })));
+      const moved = ({ position }: Start) => position.clone().add(delta).toArray().map(clean) as Vec3;
+      placeBodies(new Map(gesture.starts.map((s) => [s.id, { position: moved(s) }])));
+      return;
+    }
+    if (gesture.kind === 'draw') {
+      const { ray } = this.aim(event);
+      if (gesture.moved) this.sketches.release(ray);
+      else this.sketches.click(ray);
       return;
     }
     // A press that turned into an orbit is not a click.
@@ -530,20 +653,46 @@ export class SceneController implements ViewControls {
     const editor = useEditor.getState();
     const raycaster = this.aim(event);
     switch (editor.mode) {
+      case 'sketch': {
+        const found = isTakingEdges() && this.edgeAt(raycaster);
+        if (found) void takeEdge(found.body, found.edge);
+        else this.sketches.click(raycaster.ray);
+        return;
+      }
       case 'workplane': {
         const surface = this.surface();
-        const workplane = surface?.onBody
+        const face = this.faceAt(raycaster);
+        const plane = face && this.planeOf(face);
+        const workplane = plane ?? (surface?.onBody
           ? {
               origin: surface.point.toArray().map(clean) as Vec3,
               normal: surface.normal.toArray().map(clean) as Vec3,
             }
-          : GROUND;
+          : GROUND);
         editor.set({ workplane, mode: 'select' });
         return;
       }
       case 'ruler': {
         const point = this.rulerTarget(event);
         if (point) this.ruler.add(point);
+        return;
+      }
+      case 'plane': {
+        const face = this.faceAt(raycaster);
+        const plane = face && this.planeOf(face);
+        if (!face) void sketchOn(GROUND);
+        else if (plane) void sketchOn(plane);
+        else editor.notify('A sketch needs a flat face.');
+        return;
+      }
+      case 'shell':
+      case 'draft': {
+        const face = this.faceAt(raycaster);
+        if (face && editor.selection[0] === face.view.id && editor.selection.length === 1) pickFace(face.area.ref);
+        else if (face) {
+          editor.select([face.view.id]);
+          pickFace(face.area.ref);
+        }
         return;
       }
       case 'edges': {

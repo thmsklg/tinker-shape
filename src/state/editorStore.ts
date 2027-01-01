@@ -1,13 +1,16 @@
 import { create } from 'zustand';
-import type { EdgeRef, Feature, Vec3 } from '../document/types';
+import type { EdgeRef, FaceRef, Feature, SketchFeature, SketchPlane, Support } from '../document/types';
 
 export type Tool = 'translate' | 'rotate';
-export type Mode = 'select' | 'workplane' | 'ruler' | 'mirror' | 'align' | 'edges';
+export type Mode =
+  | 'select' | 'workplane' | 'ruler' | 'mirror' | 'align' | 'edges' | 'sketch'
+  /** Picking faces: one to sketch on, those to open a hollow part at, those to tilt. */
+  | 'plane' | 'shell' | 'draft';
 
-export interface Workplane {
-  origin: Vec3;
-  normal: Vec3;
-}
+export const PICKS_FACES: readonly Mode[] = ['plane', 'shell', 'draft'];
+
+/** Where new things are put, and the face that is on, if it is one. */
+export type Workplane = SketchPlane & { on?: Support };
 
 export const GROUND: Workplane = { origin: [0, 0, 0], normal: [0, 0, 1] };
 
@@ -24,6 +27,8 @@ export type ViewName =
 /** What can be done to the camera from outside the 3D view. Right and up are the user's. */
 export interface ViewControls {
   setView(name: ViewName): void;
+  /** Looks straight at a sketch. */
+  face(sketch: SketchFeature): void;
   /** Turns the design, in degrees. */
   turn(right: number, up: number): void;
   /** Moves the design, in parts of the view's height. */
@@ -47,9 +52,15 @@ interface EditorState {
   selection: string[];
   /** Edges picked in edge mode, all on the one selected body. */
   pickedEdges: EdgeRef[];
-  /** Id of the edge feature whose settings are open; its body is then the selected one. */
-  openEdges?: string;
-  tool: Tool;
+  /** Faces picked on the selected body. */
+  pickedFaces: FaceRef[];
+  /**
+   * Id of the change whose settings are open; the body it changes is then the selected one.
+   * In the sketch mode, the sketch that is being drawn.
+   */
+  openFeature?: string;
+  /** Which handles are on: the user's choice in Basic, the open transform's in Advanced. */
+  tool?: Tool;
   mode: Mode;
   /** Grid snapping step in mm; 0 turns it off. */
   snap: number;
@@ -63,6 +74,8 @@ interface EditorState {
   problems: Record<string, string>;
   message: string;
   saveState: 'saved' | 'saving' | 'error';
+  /** Whether the toolbar is being arranged instead of used. */
+  customising: boolean;
   select(ids: string[]): void;
   toggle(id: string): void;
   /** Turns a mode on, or back to selecting if it was on already. */
@@ -74,7 +87,7 @@ interface EditorState {
 export const useEditor = create<EditorState>()((set) => ({
   selection: [],
   pickedEdges: [],
-  tool: 'translate',
+  pickedFaces: [],
   mode: 'select',
   snap: 1,
   angleSnap: 15,
@@ -83,17 +96,19 @@ export const useEditor = create<EditorState>()((set) => ({
   problems: {},
   message: '',
   saveState: 'saved',
-  select: (selection) => set({ selection, pickedEdges: [], openEdges: undefined }),
+  customising: false,
+  select: (selection) => set({ selection, pickedEdges: [], pickedFaces: [], openFeature: undefined }),
   toggle: (id) =>
     set((s) => ({
       pickedEdges: [],
-      openEdges: undefined,
+      pickedFaces: [],
+      openFeature: undefined,
       selection: s.selection.includes(id)
         ? s.selection.filter((x) => x !== id)
         : [...s.selection, id],
     })),
   switchMode: (mode) =>
-    set((s) => ({ mode: s.mode === mode ? 'select' : mode, pickedEdges: [], openEdges: undefined })),
+    set((s) => ({ mode: s.mode === mode ? 'select' : mode, pickedEdges: [], pickedFaces: [], openFeature: undefined })),
   set: (patch) => set(patch),
   notify: (message) => set({ message }),
 }));

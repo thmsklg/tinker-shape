@@ -29,6 +29,19 @@ async function setField(page: Page, label: string, value: number, nth = 0) {
   await field(page, label, nth).press('Enter');
 }
 
+/** Drags between two points, given from the middle of the view, where the handles of a new shape are. */
+function gizmoDrag(page: Page) {
+  return async (from: [number, number], to: [number, number]) => {
+    const box = (await page.getByTestId('viewport').boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await nextFrame(page);
+    await page.mouse.move(x + from[0], y + from[1], { steps: 2 });
+    await page.mouse.down();
+    await page.mouse.move(x + to[0], y + to[1], { steps: 8 });
+    await page.mouse.up();
+  };
+}
+
 async function exportSTL(page: Page): Promise<number> {
   return (await readFile(await (await exportAs(page, 'STL')).path())).readUInt32LE(80);
 }
@@ -60,7 +73,7 @@ test('build a plate with a hole, undo, export and reload', async ({ page }) => {
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(count(page)).toHaveText('1 object');
 
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
   await page.reload();
   await expect(count(page)).toHaveText('1 object');
 });
@@ -74,7 +87,7 @@ test('drag a shape in, move it with the mouse, and use text and import', async (
   await expect(count(page)).toHaveText('1 object');
   const startX = await field(page, 'X').inputValue();
   // Autosave takes longer than the first mesh, so the shape is on screen after this.
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
 
   // The box stands on the drop point. Grab the lower part of its body.
   const grab = { x: box.x + centre.x - 25, y: box.y + centre.y - 20 };
@@ -127,14 +140,7 @@ test('ruler and switching designs', async ({ page }) => {
 test('rotate with the gizmo, then align', async ({ page }) => {
   await shape(page, 'Box').click();
   await page.getByRole('button', { name: 'Top', exact: true }).click();
-  const box = (await page.getByTestId('viewport').boundingBox())!;
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const drag = async (from: [number, number], to: [number, number]) => {
-    await page.mouse.move(x + from[0], y + from[1], { steps: 2 });
-    await page.mouse.down();
-    await page.mouse.move(x + to[0], y + to[1], { steps: 8 });
-    await page.mouse.up();
-  };
+  const drag = gizmoDrag(page);
 
   await page.getByRole('button', { name: 'Rotate' }).click();
   await drag([48, 48], [-48, 48]);
@@ -150,7 +156,7 @@ test('rotate with the gizmo, then align', async ({ page }) => {
 
 test('resize with the knobs and place on the ground', async ({ page }) => {
   await shape(page, 'Box').click();
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
 
   const drag = async (knob: string, dx: number, dy: number) => {
     await nextFrame(page);
@@ -203,7 +209,7 @@ test('resize with the knobs and place on the ground', async ({ page }) => {
   await setField(page, 'X', 45, 1);
   await setField(page, 'Z', 80);
   await page.keyboard.press('Escape');
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.getByTestId('object-count').click();
   await page.keyboard.press('Control+a');
   await page.keyboard.press('d');
   await expect(field(page, 'Z')).not.toHaveValue('80');
@@ -217,7 +223,7 @@ test('mirror mode flips the selection with an arrow per axis', async ({ page }) 
   await setField(page, 'X', 30, 1);
   await page.getByRole('button', { name: /^Mirror \(/ }).click();
   await expect(page.getByRole('button', { name: /^Mirror [XYZ]$/ })).toHaveCount(3);
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
   await page.screenshot({ path: 'test-results/mirror.png' });
 
   // Mirroring a box tilted about X in Y or Z reverses the tilt.
@@ -262,7 +268,7 @@ test('align mode lines shapes up on every axis', async ({ page }) => {
           };
         }),
     );
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
   const edge = async (axis: number, side: number) =>
     (await stored()).map((n) => n.position[axis] + (side * n.size[axis]) / 2);
   for (const [axis, side] of [[0, -1], [1, 1], [2, -1]]) {
@@ -328,7 +334,7 @@ test('the start page previews, renames and deletes designs', async ({ page }) =>
 
 test('clicking a size label lets you type the value', async ({ page }) => {
   await shape(page, 'Box').click();
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
   const label = (name: string) => page.getByTestId(`dimension-${name}`);
   const typed = (name: string) => page.getByTestId('viewport').getByRole('textbox', { name });
 
@@ -366,7 +372,7 @@ test('a selected shape shows its sizes', async ({ page }) => {
   await expect(page.getByTestId('dimension-width')).toHaveText('30 mm');
   await expect(page.getByTestId('dimension-depth')).toHaveText('20 mm');
   await expect(page.getByTestId('dimension-height')).toHaveText('12.5 mm');
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
   await page.screenshot({ path: 'test-results/dimensions.png' });
 
   // From straight above, the height has no visible edge to sit on.
@@ -418,7 +424,7 @@ test('picked edges stay rounded when a part of the group changes', async ({ page
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+g');
   await expect(count(page)).toHaveText('1 object');
-  await expect(page.getByTestId('save-state')).toHaveText('Saved');
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
 
   // From above, the near edge of the top runs along the lower knobs.
   await page.getByRole('button', { name: 'Top', exact: true }).click();
@@ -489,6 +495,59 @@ test('Basic leaves out the CAD tools, and switching keeps the design', async ({ 
   await expect(field(page, 'All edges')).toHaveValue('3');
   await page.keyboard.press('Shift+F');
   await expect(page.getByRole('status')).toHaveText('');
+});
+
+test('Basic shows arrows and rings only when they are switched on', async ({ page }) => {
+  const drag = gizmoDrag(page);
+  await shape(page, 'Box').click();
+  await page.getByRole('button', { name: 'Top', exact: true }).click();
+  const move = page.getByRole('button', { name: /^Move/ });
+  await expect(move).toHaveAttribute('aria-pressed', 'false');
+
+  // Without rings this only turns the view.
+  await drag([48, 48], [-48, 48]);
+  await expect(field(page, 'Z', 1)).toHaveValue('0');
+  await move.click();
+  await expect(move).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('t');
+  await expect(move).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('Advanced moves and turns a part with a transform that can be changed later', async ({ page }) => {
+  const drag = gizmoDrag(page);
+  await shape(page, 'Box').click();
+  await setField(page, 'X', 10);
+  await page.keyboard.press('Escape');
+  await advanced(page);
+  const transform = page.getByRole('button', { name: /^Transform/ });
+  await transform.first().click();
+  await expect(page.getByRole('status')).toContainText('Select one part first');
+
+  await page.getByTestId('parts').getByRole('button', { name: 'Box' }).click();
+  await page.keyboard.press('t');
+  await expect(page.getByTestId('transform-feature')).toBeVisible();
+  await setField(page, 'Move X', 25);
+  await page.keyboard.press('ArrowRight');
+  await expect(field(page, 'Move X')).toHaveValue('26');
+  await expect(features(page)).toContainText('26 mm');
+
+  await page.keyboard.press('Shift+5');
+  await page.getByRole('radio', { name: 'Rings' }).click();
+  await drag([48, 48], [-48, 48]);
+  await expect(field(page, 'Turn Z')).not.toHaveValue('0');
+  await page.screenshot({ path: 'test-results/transform.png' });
+  await inspector(page).getByRole('button', { name: 'Done' }).click();
+
+  // Changing where the part was made moves it along; Basic shows where it stands.
+  await page.getByRole('radio', { name: 'Basic' }).click();
+  await page.keyboard.press('Control+a');
+  await expect(field(page, 'X')).toHaveValue('36');
+  await advanced(page);
+  await features(page).getByRole('button', { name: 'Transform' }).click();
+  await page.keyboard.press('Delete');
+  await expect(features(page)).not.toContainText('Transform');
+  await page.getByTestId('parts').getByRole('button', { name: 'Box' }).click();
+  await expect(field(page, 'X')).toHaveValue('10');
 });
 
 test('Advanced lists planes, features and parts, and opens each in a dialog', async ({ page }) => {
