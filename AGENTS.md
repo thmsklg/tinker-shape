@@ -70,7 +70,8 @@ The switch in the toolbar (`advanced` in `state/lookStore.ts`) decides how much 
   features or sketches ever shows up here.
 - **Advanced** follows Onshape, in layout and in features: planes and features in the order they were made on the left with the
   parts below, tools in a row across the top, a dialog for the open feature over the view, the view cube at the top right. New CAD
-  tools go here and work the way Onshape's do. The look stays app-kit's: never copy Onshape's icons, colours, texts or name.
+  tools go here and work the way Onshape's do. The look stays app-kit's: its short names are Onshape's
+  (Default geometry, Front, Sketch 1, Fillet), but never copy its icons, colours, longer texts or its own name.
 
 A design made in Advanced must open, look and move the same in Basic, so never fork the document, the engine or the file format by
 mode.
