@@ -14,12 +14,14 @@ export type Workplane = SketchPlane & { on?: Support };
 
 export const GROUND: Workplane = { origin: [0, 0, 0], normal: [0, 0, 1] };
 
-/** The planes every design has. */
+/** The planes every design has. Top lies on the ground, but is only the workplane once it has been chosen. */
 export const PLANES: { name: string; plane: Workplane }[] = [
-  { name: 'Top', plane: GROUND },
+  { name: 'Top', plane: { ...GROUND } },
   { name: 'Front', plane: { origin: [0, 0, 0], normal: [0, -1, 0] } },
   { name: 'Right', plane: { origin: [0, 0, 0], normal: [1, 0, 0] } },
 ];
+
+export const ORIGIN = 'Origin';
 
 export type ViewName =
   | 'home' | 'fit' | 'top' | 'bottom' | 'front' | 'back' | 'right' | 'left' | 'isometric';
@@ -29,6 +31,8 @@ export interface ViewControls {
   setView(name: ViewName): void;
   /** Looks straight at a sketch. */
   face(sketch: SketchFeature): void;
+  /** Looks straight at the open sketch, or the plane that is selected or pointed at; from behind if it does already. */
+  lookStraight(): void;
   /** Turns the design, in degrees. */
   turn(right: number, up: number): void;
   /** Moves the design, in parts of the view's height. */
@@ -67,6 +71,10 @@ interface EditorState {
   /** Rotation snapping step in degrees; 0 turns it off. */
   angleSnap: number;
   workplane: Workplane;
+  /** What the user has shown or hidden: feature ids, and names of the default geometry. */
+  visibility: Record<string, boolean>;
+  /** The plane, or the origin, under the pointer: in the list or in the view. */
+  hovered?: string;
   clipboard: Clipboard;
   /** The camera, while a 3D view is open. */
   view?: ViewControls;
@@ -84,6 +92,10 @@ interface EditorState {
   notify(message: string): void;
 }
 
+/** Whether something is shown in the view. Some things are not, until the user asks for them. */
+export const isShown = ({ visibility }: Pick<EditorState, 'visibility'>, id: string, byDefault = true) =>
+  visibility[id] ?? byDefault;
+
 export const useEditor = create<EditorState>()((set) => ({
   selection: [],
   pickedEdges: [],
@@ -92,6 +104,7 @@ export const useEditor = create<EditorState>()((set) => ({
   snap: 1,
   angleSnap: 15,
   workplane: GROUND,
+  visibility: {},
   clipboard: EMPTY_CLIPBOARD,
   problems: {},
   message: '',

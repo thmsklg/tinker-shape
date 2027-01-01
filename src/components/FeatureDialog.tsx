@@ -1,4 +1,4 @@
-import { finishSketch } from '../app/sketching';
+import { close } from '../app/sketching';
 import { findBody, findFeature, isChange, isMade } from '../document/features';
 import { IconButton } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
@@ -16,7 +16,7 @@ function useContent() {
   const { mode, selection, openFeature } = useEditor();
   const sketch = useOpenSketch();
   if (sketch) return { title: <h2>{sketch.name}</h2>, content: <SketchSettings sketch={sketch} /> };
-  if (mode === 'edges') return { title: <h2>Round edges</h2>, content: <EdgePicking /> };
+  if (mode === 'edges') return { title: <h2>Fillet</h2>, content: <EdgePicking /> };
   if (mode === 'shell' || mode === 'draft') {
     return { title: <h2>{mode === 'shell' ? 'Shell' : 'Draft'}</h2>, content: <FacePicking kind={mode} /> };
   }
@@ -50,12 +50,6 @@ function useContent() {
 export function FeatureDialog() {
   const shown = useContent();
   if (!shown) return null;
-  const close = () => {
-    const { select, set } = useEditor.getState();
-    finishSketch();
-    set({ mode: 'select' });
-    select([]);
-  };
   return (
     <section className="ts-dialog" data-testid="inspector" aria-label="Feature settings">
       <header className="ts-row">

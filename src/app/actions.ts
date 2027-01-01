@@ -20,6 +20,8 @@ import { useDocument } from '../state/documentStore';
 import { GROUND, PICKS_FACES, useEditor, type Tool } from '../state/editorStore';
 import { useLook } from '../state/lookStore';
 import { change, rollTo } from './commit';
+import { nextName } from './naming';
+import { isPartHidden } from './showing';
 
 const doc = () => useDocument.getState().doc;
 const apply = (step: (d: Doc) => Doc, coalesceKey?: string) => void change(step, coalesceKey);
@@ -169,7 +171,7 @@ export function paste(): void {
 }
 
 export function selectAll(): void {
-  editor().select(visibleBodies(doc()).map((b) => b.id));
+  editor().select(visibleBodies(doc()).map((b) => b.id).filter((id) => !isPartHidden(id)));
 }
 
 export function nudge(delta: Vec3): void {
@@ -207,7 +209,7 @@ export function chooseTool(tool: Tool): void {
   if (openTransform()) return set({ tool });
   const [id, ...others] = selection.filter((s) => !parentOf(doc(), s));
   if (!id || others.length) return notify('Select one part first, then choose Transform.');
-  const feature = createTransform(id);
+  const feature = named(createTransform(id));
   apply((d) => ({ ...d, features: [...d.features, feature] }));
   openChange(feature);
   set({ tool });
@@ -301,6 +303,9 @@ export function ungroupSelection(): void {
   editor().select(groups.flatMap((g) => g.inputs));
 }
 
+/** Numbers a new feature. */
+const named = <F extends Feature>(feature: F): F => ({ ...feature, name: nextName(feature.name) });
+
 // ---- edges -----------------------------------------------------------------
 
 /** Radius a new rounding starts with (mm). */
@@ -317,7 +322,7 @@ export function pickEdge(edge: EdgeRef): void {
 export function roundPickedEdges(style: EdgeStyle): void {
   const { selection, pickedEdges } = editor();
   if (selection.length !== 1 || !pickedEdges.length) return;
-  const feature = createEdgeFeature(selection[0], pickedEdges, FIRST_AMOUNT, style);
+  const feature = named(createEdgeFeature(selection[0], pickedEdges, FIRST_AMOUNT, style));
   apply((d) => ({ ...d, features: [...d.features, feature] }));
   editor().set({ mode: 'select', pickedEdges: [], openFeature: feature.id });
 }
@@ -335,7 +340,7 @@ export function changeWithFaces(kind: 'shell' | 'draft'): void {
   const { selection: [id], pickedFaces } = editor();
   const [first, ...others] = pickedFaces;
   if (!id || !first || (kind === 'draft' && !others.length)) return;
-  const feature = kind === 'shell' ? createShell(id, pickedFaces) : createDraft(id, first, others);
+  const feature = named(kind === 'shell' ? createShell(id, pickedFaces) : createDraft(id, first, others));
   apply((d) => ({ ...d, features: [...d.features, feature] }));
   editor().set({ mode: 'select', pickedFaces: [], openFeature: feature.id });
 }
@@ -350,7 +355,7 @@ export function roundAllEdges(bodyId: string, amount: number): void {
   if (existing && amount > 0) return updateEdges(existing.id, { amount });
   if (existing) return deleteChange(existing.id);
   if (amount <= 0) return;
-  const feature = createEdgeFeature(bodyId, 'all', amount);
+  const feature = named(createEdgeFeature(bodyId, 'all', amount));
   apply((d) => ({ ...d, features: [...d.features, feature] }), `${bodyId}-edges`);
 }
 
@@ -360,7 +365,7 @@ export function updateEdges(
 ): void {
   const feature = findFeature(doc(), id);
   if (feature?.kind !== 'edges') return;
-  const name = patch.style ? { name: EDGE_STYLES[patch.style] } : {};
+  const name = patch.style ? { name: nextName(EDGE_STYLES[patch.style]) } : {};
   apply(
     (d) => ({
       ...d,

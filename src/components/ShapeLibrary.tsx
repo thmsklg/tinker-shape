@@ -7,18 +7,13 @@ import type { Tool } from './ToolGroups';
 
 const KINDS = Object.keys(PRIMITIVES) as PrimitiveKind[];
 
-/** A tool for every kind of shape, for a toolbar. */
-export const SHAPE_TOOLS: Tool[] = KINDS.map((kind) => {
-  const { label, color } = PRIMITIVES[kind];
-  return {
-    id: kind,
-    icon: kind,
-    label: `${label}: click to add, or drag onto the scene`,
-    color,
-    drag: { type: SHAPE_DRAG_TYPE, data: kind },
-    run: () => void addShape(kind),
-  };
-});
+/** All shapes in one menu, for a toolbar where sketches come first. */
+export const SHAPES_TOOL: Tool = {
+  id: 'shapes',
+  icon: 'box',
+  label: 'Shapes: add a ready-made one',
+  items: KINDS.map((kind) => ({ label: PRIMITIVES[kind].label, icon: kind, run: () => void addShape(kind) })),
+};
 
 /** A button for every kind of shape, with its name below. */
 export const ShapeLibrary = () => (

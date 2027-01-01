@@ -43,8 +43,8 @@ export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]
 }
 
 export const EDGE_STYLES: Record<EdgeStyle, string> = {
-  round: 'Rounded edges',
-  flat: 'Chamfered edges',
+  round: 'Fillet',
+  flat: 'Chamfer',
 };
 
 export const createEdgeFeature = (

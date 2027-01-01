@@ -8,7 +8,8 @@ import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
 import { GROUP_NAMES, patchFeature } from './actions';
 import { change } from './commit';
-import { finishSketch, nextName, openSketch } from './sketching';
+import { nextName } from './naming';
+import { finishSketch, openSketch } from './sketching';
 
 /** What a body made from a sketch does to the part it meets. */
 export type Result = 'new' | 'add' | 'remove' | 'intersect';
@@ -49,7 +50,7 @@ function outlineFor(tool: string): SketchFeature | undefined {
 /** Gives a sketch a depth. */
 export function extrudeSketch(): void {
   const sketch = outlineFor('Extrude');
-  if (sketch) void add(createExtrusion(sketch.id, nextName('extrude', 'Extrude')));
+  if (sketch) void add(createExtrusion(sketch.id, nextName('Extrude')));
 }
 
 /** What an outline is most likely meant to be turned around: a construction line, else a free axis. */
@@ -62,7 +63,7 @@ function likelyAxis(sketch: SketchFeature): string {
 
 export function revolveSketch(): void {
   const sketch = outlineFor('Revolve');
-  if (sketch) void add(createRevolve(sketch.id, likelyAxis(sketch), nextName('revolve', 'Revolve')));
+  if (sketch) void add(createRevolve(sketch.id, likelyAxis(sketch), nextName('Revolve')));
 }
 
 const isOutline = (sketch: SketchFeature) => !profileOf(sketch).problem;
@@ -73,13 +74,13 @@ export function sweepSketch(): void {
   const outline = sketches.find(isOutline);
   const path = sketches.findLast((s) => s !== outline && pathOf(s).length > 0);
   if (!outline || !path) return say('Draw two sketches first: an outline, and the lines to lead it along.');
-  void add(createSweep(outline.id, path.id, nextName('sweep', 'Sweep')));
+  void add(createSweep(outline.id, path.id, nextName('Sweep')));
 }
 
 export function loftSketches(): void {
   const outlines = unusedSketches().filter(isOutline);
   if (outlines.length < 2) return say('Draw two or more sketches with an outline first, on different planes.');
-  void add(createLoft(outlines.map((s) => s.id), nextName('loft', 'Loft')));
+  void add(createLoft(outlines.map((s) => s.id), nextName('Loft')));
 }
 
 /** Changes settings of a body made from sketches. */
@@ -88,7 +89,7 @@ export const updateMade = (id: string, patch: object) => patchFeature(id, patch)
 const FIRST_REPEATS: Record<Repeat['kind'], { name: string; repeat: Repeat }> = {
   line: { name: 'Linear pattern', repeat: { kind: 'line', rows: [{ axis: 0, distance: 30, count: 3 }] } },
   circle: { name: 'Circular pattern', repeat: { kind: 'circle', axis: 2, angle: 360, count: 6 } },
-  mirror: { name: 'Mirrored copy', repeat: { kind: 'mirror', axis: 0, at: 0 } },
+  mirror: { name: 'Mirror', repeat: { kind: 'mirror', axis: 0, at: 0 } },
 };
 /** Left between a part and its first copy (mm). */
 const GAP = 5;
@@ -98,7 +99,8 @@ export async function repeatSelection(kind: Repeat['kind']): Promise<void> {
   const [id, ...others] = editor().selection;
   const body = id && findBody(doc(), id);
   if (!body || others.length) return say('Select one part first, then choose a pattern.');
-  const { name, repeat } = FIRST_REPEATS[kind];
+  const { repeat } = FIRST_REPEATS[kind];
+  const name = nextName(FIRST_REPEATS[kind].name);
   const fitting: Repeat = repeat.kind === 'line'
     ? { ...repeat, rows: [{ ...repeat.rows[0], distance: Math.ceil(body.size[0]) + GAP }] } : repeat;
   let made = '';

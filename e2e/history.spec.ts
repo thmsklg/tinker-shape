@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { click, dialog, features, field, startSketch, status } from './advanced';
+import { addShape, click, dialog, features, field, startSketch, status } from './advanced';
 import { NEW } from './app';
 
 const errors: string[] = [];
@@ -29,13 +29,13 @@ const fill = async (page: Page, name: string, text: string) => {
 const steps = (page: Page) => features(page).locator('.ts-feature b').allTextContents();
 
 test('roll a design back, change it there, and roll it forward', async ({ page }) => {
-  await page.getByRole('button', { name: 'Box', exact: true }).click();
-  await page.getByRole('button', { name: 'Cylinder', exact: true }).click();
+  await addShape(page, 'Box');
+  await addShape(page, 'Cylinder');
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+g');
   await expect(row(page, 'Group')).toBeVisible();
 
-  await choose(page, 'Group', 'Roll back to before this');
+  await choose(page, 'Cylinder', 'Roll to here');
   await expect(page.getByTestId('parts').getByRole('button')).toHaveCount(2);
   await row(page, 'Box').click();
   await fill(page, 'Width', '60');
@@ -52,11 +52,11 @@ test('roll a design back, change it there, and roll it forward', async ({ page }
 });
 
 test('drag steps and the bar in the list', async ({ page }) => {
-  await page.getByRole('button', { name: 'Box', exact: true }).click();
-  await page.getByRole('button', { name: 'Cone', exact: true }).click();
+  await addShape(page, 'Box');
+  await addShape(page, 'Cone');
   await page.keyboard.press('Escape');
   await row(page, 'Cone').dragTo(row(page, 'Box'), { targetPosition: { x: 40, y: 3 } });
-  await expect.poll(() => steps(page)).toEqual(['Top plane', 'Front plane', 'Right plane', 'Cone', 'Box']);
+  await expect.poll(() => steps(page)).toEqual(['Origin', 'Top', 'Front', 'Right', 'Cone', 'Box']);
   const bar = page.getByRole('button', { name: 'Roll back bar' });
   await bar.dragTo(row(page, 'Box'), { targetPosition: { x: 40, y: 3 } });
   await expect(page.getByTestId('parts').getByRole('button')).toHaveCount(1);
@@ -68,7 +68,7 @@ test('drag steps and the bar in the list', async ({ page }) => {
   await click(page, [50, 0], [60, 10]);
   await page.keyboard.press('Shift+E');
   await expect(page.getByTestId('extrude-settings')).toBeVisible();
-  await row(page, 'Extrude').click({ button: 'right' });
+  await row(page, 'Extrude 1').click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Move up' })).toHaveClass(/off/);
 });
 
@@ -76,7 +76,7 @@ test('sizes that follow a variable, also in a sketch', async ({ page }) => {
   await page.getByRole('button', { name: 'Variable table' }).click();
   await fill(page, 'New variable', 'w');
   await fill(page, 'Value of w', '30');
-  await page.getByRole('button', { name: 'Box', exact: true }).click();
+  await addShape(page, 'Box');
   await fill(page, 'Width', 'w * 2');
   await expect(field(page, 'Width')).toHaveValue('w * 2');
   await fill(page, 'Depth', 'nonsense');

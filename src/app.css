@@ -245,6 +245,69 @@ button.ts-loose {
   padding: 0 8px;
 }
 
+/* Advanced: the features scroll, the parts stay at the bottom */
+.ts-panes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ts-panes > .ts-scroll {
+  min-height: 0;
+}
+.ts-panes > .ts-parts {
+  flex: 0 1 auto;
+  max-height: 40%;
+  border-top: 1px solid var(--line);
+}
+.ts-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--pad) 0;
+  color: var(--muted);
+}
+.ts-filter input {
+  flex: 1;
+  min-width: 0;
+}
+/* A row with an eye, which is there when the row is pointed at, or when something is hidden */
+.ts-entry {
+  position: relative;
+}
+.ts-entry > button:last-child {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 24px;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  display: none;
+}
+.ts-entry:is(:hover, :focus-within, .ts-unseen) > button:last-child {
+  display: flex;
+}
+.ts-entry:is(:hover, :focus-within, .ts-unseen) .ts-feature {
+  padding-right: 32px;
+}
+.ts-unseen .ts-feature :is(b, svg, i) {
+  opacity: 0.5;
+}
+.ts-fixed {
+  display: flex;
+  align-items: center;
+  height: var(--h);
+  color: var(--muted);
+}
+button.side-item.ts-hovered:not(.on) {
+  background: var(--control-hover);
+}
+button.side-item.ts-failed {
+  color: var(--danger);
+}
+
 /* After the last step that is shown. Easy to grab, though only a line of it is seen. */
 button.ts-bar {
   display: block;
@@ -252,7 +315,7 @@ button.ts-bar {
   width: 100%;
   height: 12px;
   padding: 0;
-  background: linear-gradient(var(--muted), var(--muted)) center / 100% 2px no-repeat;
+  background: linear-gradient(var(--muted), var(--muted)) center / calc(100% - 16px) 4px no-repeat;
   cursor: ns-resize;
 }
 button.ts-bar:hover {
@@ -656,9 +719,15 @@ button.ts-dimension {
     border-radius: 0;
     gap: 8px;
   }
+  .ts-geometry .side-item {
+    padding-left: calc(var(--pad) + 16px);
+  }
   .ts-list .hint,
   .ts-rule {
     padding: 0 var(--pad);
+  }
+  .ts-fixed {
+    height: var(--h-row);
   }
   .ts-drop {
     margin-inline: 0;

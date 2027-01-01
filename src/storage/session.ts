@@ -43,6 +43,7 @@ export async function loadProject(id: string): Promise<boolean> {
     pickedEdges: [],
     problems: {},
     workplane: GROUND,
+    visibility: {},
     mode: 'select',
     message: '',
     saveState: 'saved',

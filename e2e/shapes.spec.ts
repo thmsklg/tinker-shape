@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { click, dialog, features, field, startSketch } from './advanced';
+import { addShape, click, dialog, features, field, startSketch } from './advanced';
 import { NEW, nextFrame } from './app';
 
 const errors: string[] = [];
@@ -37,12 +37,12 @@ async function clickMiddle(page: Page, [x, y] = [0, 0]) {
 }
 
 async function addBox(page: Page) {
-  await page.getByRole('button', { name: 'Box', exact: true }).click();
+  await addShape(page, 'Box');
   await expect(field(page, 'Width')).toHaveValue('20');
 }
 
 test('turn a sketch around a line', async ({ page }) => {
-  await page.getByRole('button', { name: 'Front plane' }).click();
+  await page.getByTestId('default-geometry').getByRole('button', { name: 'Front', exact: true }).click();
   await startSketch(page);
   await page.keyboard.press('g');
   await click(page, [10, 0], [20, 6]);
@@ -61,7 +61,7 @@ test('lead a sketch along another, and go from one to the next', async ({ page }
   await page.keyboard.press('c');
   await click(page, [0, 0], [4, 0]);
   await tool(page, 'Done').click();
-  await page.getByRole('button', { name: 'Front plane' }).click();
+  await page.getByTestId('default-geometry').getByRole('button', { name: 'Front', exact: true }).click();
   await startSketch(page);
   await click(page, [0, 0], [0, 30], [25, 30]);
   await tool(page, 'Done').click();

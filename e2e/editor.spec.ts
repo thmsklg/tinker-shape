@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { addShape } from './advanced';
 import { exportAs, HOME, NEW, nextFrame } from './app';
 
 const errors: string[] = [];
@@ -385,7 +386,7 @@ test('a selected shape shows its sizes', async ({ page }) => {
 
 test('rings and edges are set with sliders or typed numbers', async ({ page }) => {
   await advanced(page);
-  await shape(page, 'Ring').click();
+  await addShape(page, 'Ring');
   const slider = (name: string) => inspector(page).getByRole('slider', { name: `${name} slider` });
   const type = async (name: string, value: string) => {
     await field(page, name).fill(value);
@@ -405,9 +406,9 @@ test('rings and edges are set with sliders or typed numbers', async ({ page }) =
 
   await type('All edges', '1,5');
   await expect(slider('All edges')).toHaveValue('1.5');
-  await expect(features(page)).toContainText('Rounded edges1.5 mm');
+  await expect(features(page)).toContainText('Fillet 11.5 mm');
   await inspector(page).getByRole('radio', { name: 'Chamfer' }).click();
-  await expect(features(page)).toContainText('Chamfered edges1.5 mm');
+  await expect(features(page)).toContainText('Chamfer 11.5 mm');
   await type('All edges', '0');
   await expect(features(page)).not.toContainText('edges');
   await expect(page.getByRole('status')).toHaveText('');
@@ -415,10 +416,10 @@ test('rings and edges are set with sliders or typed numbers', async ({ page }) =
 
 test('picked edges stay rounded when a part of the group changes', async ({ page }) => {
   await advanced(page);
-  await shape(page, 'Box').click();
+  await addShape(page, 'Box');
   await setField(page, 'Width', 60);
   await setField(page, 'Depth', 40);
-  await shape(page, 'Cylinder').click();
+  await addShape(page, 'Cylinder');
   await setField(page, 'X', 0);
   await inspector(page).getByRole('radio', { name: 'Hole' }).click();
   await page.keyboard.press('Control+a');
@@ -427,7 +428,7 @@ test('picked edges stay rounded when a part of the group changes', async ({ page
   await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
 
   // From above, the near edge of the top runs along the lower knobs.
-  await page.getByRole('button', { name: 'Top', exact: true }).click();
+  await page.getByTitle('View from the top', { exact: true }).click();
   await nextFrame(page);
   const [left, right] = await Promise.all(
     ['-1,-1,-1', '1,-1,-1'].map((knob) => page.getByTestId(`knob-${knob}`).boundingBox()),
@@ -440,7 +441,7 @@ test('picked edges stay rounded when a part of the group changes', async ({ page
   await page.getByRole('button', { name: 'Round', exact: true }).click();
   await expect(page.getByTestId('edge-feature')).toContainText('1 edge');
   await setField(page, 'Edge size', 3);
-  await expect(features(page)).toContainText('Rounded edges3 mm');
+  await expect(features(page)).toContainText('Fillet 13 mm');
 
   // The box is still there to be changed, and the group and its edge follow.
   await features(page).getByRole('button', { name: 'Box' }).click();
@@ -456,7 +457,7 @@ test('picked edges stay rounded when a part of the group changes', async ({ page
   expect(step).toContain('CYLINDRICAL_SURFACE');
 
   // An edge that is gone is reported and left out; it comes back with the edge.
-  await features(page).getByRole('button', { name: 'Rounded edges' }).click();
+  await features(page).getByRole('button', { name: 'Fillet 1' }).click();
   await setField(page, 'Edge size', 9.9);
   await features(page).getByRole('button', { name: 'Box' }).click();
   await setField(page, 'Height', 5);
@@ -479,13 +480,13 @@ test('the look is chosen in the settings and kept', async ({ page }) => {
 
 test('Basic leaves out the CAD tools, and switching keeps the design', async ({ page }) => {
   await shape(page, 'Box').click();
-  const pick = page.getByRole('button', { name: 'Round edges (Shift+F)' });
+  const pick = page.getByRole('button', { name: 'Fillet (Shift+F)' });
   await expect(features(page)).toBeHidden();
   await expect(pick).toBeHidden();
   await setField(page, 'All edges', 3);
 
   await advanced(page);
-  await expect(features(page)).toContainText('Rounded edges3 mm');
+  await expect(features(page)).toContainText('Fillet 13 mm');
   await pick.click();
   await expect(page.getByTestId('edge-picking')).toBeVisible();
 
@@ -555,20 +556,20 @@ test('Advanced lists planes, features and parts, and opens each in a dialog', as
   await expect(inspector(page)).toBeHidden();
 
   // A shape added while the front plane is chosen stands out of that plane, towards the viewer.
-  await features(page).getByRole('button', { name: 'Front plane' }).click();
-  await shape(page, 'Cylinder').click();
+  await features(page).getByRole('button', { name: 'Front', exact: true }).click();
+  await addShape(page, 'Cylinder');
   await expect(field(page, 'Y')).toHaveValue('-10');
   await expect(field(page, 'Name')).toHaveValue('Cylinder');
   await expect(page.getByTestId('parts')).toContainText('Cylinder');
 
   await setField(page, 'All edges', 2);
-  await features(page).getByRole('button', { name: 'Rounded edges' }).click();
+  await features(page).getByRole('button', { name: 'Fillet 1' }).click();
   await expect(page.getByTestId('edge-feature')).toContainText('All edges of Cylinder');
   await page.screenshot({ path: 'test-results/advanced.png' });
 
   // Delete removes the open feature, not the part it belongs to.
   await page.keyboard.press('Delete');
-  await expect(features(page)).not.toContainText('Rounded edges');
+  await expect(features(page)).not.toContainText('Fillet 1');
   await expect(count(page)).toHaveText('1 object');
 
   await inspector(page).getByRole('button', { name: 'Done' }).click();
@@ -651,13 +652,13 @@ test('the list of shortcuts opens with ?, and Shift+N renames the selected part'
   await page.keyboard.press('?');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Keyboard shortcuts');
-  await expect(dialog).not.toContainText('Round edges');
+  await expect(dialog).not.toContainText('Fillet');
   await page.keyboard.press('Escape');
 
   await shape(page, 'Box').click();
   await advanced(page);
   await page.keyboard.press('?');
-  await expect(dialog).toContainText('Round edges');
+  await expect(dialog).toContainText('Fillet');
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('Shift+N');

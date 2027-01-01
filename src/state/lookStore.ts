@@ -14,6 +14,8 @@ export interface Look {
    * never converts or loses anything.
    */
   advanced: boolean;
+  /** Whether Advanced has Basic's grid too, beside its planes. */
+  grid: boolean;
   /** Whether the left panel is shown. */
   sidebar: boolean;
   /** Whether Advanced shows the variable table on the right. */
@@ -28,6 +30,7 @@ export const useLook = create<Look>()(() => ({
   style: { style: 'compact', parts: {} },
   scale: 100,
   advanced: false,
+  grid: false,
   sidebar: true,
   variables: false,
   toolbars: {},

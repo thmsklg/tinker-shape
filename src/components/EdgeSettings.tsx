@@ -11,7 +11,7 @@ import { useLook } from '../state/lookStore';
 import { NumberRow } from './MadeSettings';
 
 const STYLES: { value: EdgeStyle; label: string }[] = [
-  { value: 'round', label: 'Round' },
+  { value: 'round', label: 'Fillet' },
   { value: 'flat', label: 'Chamfer' },
 ];
 const STEP = 0.1;

@@ -79,7 +79,7 @@ test('arrange the toolbar: drag, hide, bring back, and find it like that again',
   await page.reload();
   await expect.poll(() => names(page)).toEqual(['Sweep', 'Sketch on a face or plane', 'Extrude']);
 
-  await tool(page, 'Box').click({ button: 'right' });
+  await tool(page, 'Shapes: add a ready-made one').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Arrange the toolbar' }).click();
   await hidden.getByRole('button', { name: 'Loft' }).click();
   await expect(page.locator('.ts-toolbar > .ts-tools').last().getByRole('button', { name: 'Loft' })).toBeVisible();

@@ -7,7 +7,8 @@ import { useSketch, type SketchTool } from '../state/sketchStore';
 import type { Constraint } from '../sketch/rules';
 import * as actions from './actions';
 import { extrudeSketch, revolveSketch } from './making';
-import { constrain, openSketch, removePicked, startSketch, stepBack, toggleConstruction } from './sketching';
+import { deselect, hideSelection, isolateSelection, showAllParts, togglePlanes, toggleSketches } from './showing';
+import { constrain, finish, openSketch, removePicked, startSketch, stepBack, toggleConstruction } from './sketching';
 
 /** Which way an arrow key points: right and up. */
 type Direction = [number, number];
@@ -16,7 +17,9 @@ interface Shortcut {
   /** As shown to the user. `Arrows` stands for all four arrow keys. */
   keys: string[];
   label: string;
+  /** Only in Advanced, or only in Basic. */
   advanced?: boolean;
+  basic?: boolean;
   /** Also works while a sketch is open, where most keys mean something else. */
   inSketch?: boolean;
   run(direction: Direction): void;
@@ -38,16 +41,18 @@ const PAN = 0.1;
 const editor = () => useEditor.getState();
 const view = () => editor().view;
 
-/** The arrow keys move what is selected, and turn the view when nothing is. */
+/** Whether the arrow keys move something. In Advanced they turn the view as in Onshape, unless a transform is open. */
+const isMoving = () => (useLook.getState().advanced ? !!actions.openTransform() : editor().selection.length > 0);
+
 const nudgeOrTurn = (times: number, degrees: number) => ([x, y]: Direction) => {
   const step = (editor().snap || 0.1) * times;
-  if (editor().selection.length) actions.nudge([x * step, y * step, 0]);
+  if (isMoving()) actions.nudge([x * step, y * step, 0]);
   else view()?.turn(x * degrees, y * degrees);
 };
 const raise = (times: number) => ([x, y]: Direction) => {
   const step = (editor().snap || 0.1) * times;
   const delta: Vec3 = [x * step, 0, y * step];
-  if (editor().selection.length) actions.nudge(delta);
+  if (isMoving()) actions.nudge(delta);
 };
 
 const look = (key: number, label: string, name: ViewName): Shortcut => ({
@@ -85,12 +90,13 @@ export const SHORTCUTS = {
     duplicate: { keys: ['Ctrl+D'], label: 'Duplicate', run: actions.duplicate },
     remove: { keys: ['Delete', 'Backspace'], label: 'Delete', run: actions.deleteSelection },
     selectAll: { keys: ['Ctrl+A'], label: 'Select everything', run: actions.selectAll },
+    finish: { keys: ['Enter'], label: 'Apply what is picked, or close the dialog', advanced: true, inSketch: true, run: finish },
     deselect: {
       keys: ['Escape'],
       label: 'Leave the tool, then deselect',
       run: () =>
         editor().mode === 'select'
-          ? editor().select([])
+          ? deselect()
           : editor().set({ mode: 'select', pickedEdges: [], pickedFaces: [] }),
     },
     rename: { keys: ['Shift+N'], label: 'Rename the selected part', run: focusName },
@@ -105,8 +111,8 @@ export const SHORTCUTS = {
     rotate: { keys: ['R'], label: 'Turn with rings', run: () => actions.chooseTool('rotate') },
     mirror: { keys: ['Shift+M'], label: 'Mirror', run: () => editor().switchMode('mirror') },
     align: { keys: ['L'], label: 'Align', run: () => editor().switchMode('align') },
-    edges: { keys: ['Shift+F'], label: 'Round edges', advanced: true, run: () => editor().switchMode('edges') },
-    workplane: { keys: ['W'], label: 'Workplane', run: () => editor().switchMode('workplane') },
+    edges: { keys: ['Shift+F'], label: 'Fillet', advanced: true, run: () => editor().switchMode('edges') },
+    workplane: { keys: ['W'], label: 'Workplane', basic: true, run: () => editor().switchMode('workplane') },
     ruler: { keys: ['[', 'M'], label: 'Ruler', run: () => editor().switchMode('ruler') },
     ground: { keys: ['D'], label: 'Place on ground', run: () => void actions.placeOnGround() },
     hole: {
@@ -114,8 +120,8 @@ export const SHORTCUTS = {
       label: 'Switch between solid and hole',
       run: () => actions.updateSelection({ hole: !actions.selectedBodies().every((b) => b.hole) }),
     },
-    nudge: { keys: ['Arrows'], label: 'Nudge the selection', inSketch: true, run: nudgeOrTurn(1, TURN.normal) },
-    nudgeFar: { keys: ['Shift+Arrows'], label: 'Nudge ten times as far', inSketch: true, run: nudgeOrTurn(FAR, TURN.far) },
+    nudge: { keys: ['Arrows'], label: 'Nudge the selection', basic: true, run: nudgeOrTurn(1, TURN.normal) },
+    nudgeFar: { keys: ['Shift+Arrows'], label: 'Nudge ten times as far', basic: true, run: nudgeOrTurn(FAR, TURN.far) },
     raise: { keys: ['Alt+Arrows'], label: 'Nudge up or down', run: raise(1) },
     raiseFar: { keys: ['Alt+Shift+Arrows'], label: 'Up or down, ten times as far', run: raise(FAR) },
   },
@@ -154,8 +160,22 @@ export const SHORTCUTS = {
     bottom: look(6, 'From the bottom', 'bottom'),
     isometric: look(7, 'Isometric', 'isometric'),
     // Handled by the nudge keys above, which turn the view when nothing is selected.
-    turn: { keys: ['Arrows'], label: 'Turn, with nothing selected', run: () => {} },
-    turnFar: { keys: ['Shift+Arrows'], label: 'Turn by 90°, with nothing selected', run: () => {} },
+    turn: { keys: ['Arrows'], label: 'Turn, with nothing selected', basic: true, run: () => {} },
+    turnFar: { keys: ['Shift+Arrows'], label: 'Turn by 90°, with nothing selected', basic: true, run: () => {} },
+    turnOrNudge: {
+      keys: ['Arrows'],
+      label: 'Turn, or nudge with a transform open',
+      advanced: true,
+      inSketch: true,
+      run: nudgeOrTurn(1, TURN.normal),
+    },
+    turnOrNudgeFar: {
+      keys: ['Shift+Arrows'],
+      label: 'Turn by 90°, or nudge ten times as far',
+      advanced: true,
+      inSketch: true,
+      run: nudgeOrTurn(FAR, TURN.far),
+    },
     turnFine: {
       keys: ['Ctrl+Arrows'],
       label: 'Turn a little',
@@ -168,6 +188,12 @@ export const SHORTCUTS = {
       inSketch: true,
       run: ([x, y]: Direction) => view()?.pan(x * PAN, y * PAN),
     },
+    straight: { keys: ['N'], label: 'Look straight at the sketch or plane, then from behind', advanced: true, inSketch: true, run: () => view()?.lookStraight() },
+    planes: { keys: ['P'], label: 'Show or hide the planes', advanced: true, inSketch: true, run: togglePlanes },
+    hide: { keys: ['Y'], label: 'Hide the selected parts', advanced: true, run: hideSelection },
+    sketches: { keys: ['Shift+H'], label: 'Show or hide the sketches', advanced: true, run: toggleSketches },
+    isolate: { keys: ['Shift+I'], label: 'Show only the selected parts', advanced: true, run: isolateSelection },
+    showAll: { keys: ['Shift+Y'], label: 'Show all parts', advanced: true, run: showAllParts },
     sidebar: {
       keys: ['Ctrl+B'],
       label: 'Show or hide the left panel',
@@ -179,16 +205,16 @@ export const SHORTCUTS = {
 } satisfies Record<string, Record<string, Shortcut>>;
 
 type Groups = typeof SHORTCUTS;
-type ShortcutId = { [G in keyof Groups]: keyof Groups[G] }[keyof Groups];
+export type ShortcutId = { [G in keyof Groups]: keyof Groups[G] }[keyof Groups];
 
 const GROUPS = Object.entries(SHORTCUTS) as [string, Record<string, Shortcut>][];
 const BY_ID = Object.assign({}, ...Object.values(SHORTCUTS)) as Record<ShortcutId, Shortcut>;
 
-/** The first of these shortcuts for each key. */
-function byKeys(shortcuts: Shortcut[]): Map<string, Shortcut> {
-  const found = new Map<string, Shortcut>();
+/** These shortcuts by their keys. Basic and Advanced can have different ones on the same key. */
+function byKeys(shortcuts: Shortcut[]): Map<string, Shortcut[]> {
+  const found = new Map<string, Shortcut[]>();
   for (const shortcut of shortcuts) {
-    for (const keys of shortcut.keys) if (!found.has(keys)) found.set(keys, shortcut);
+    for (const keys of shortcut.keys) found.set(keys, [...(found.get(keys) ?? []), shortcut]);
   }
   return found;
 }
@@ -203,8 +229,10 @@ const shown = (keys: string) => keys.replace(/[A-Za-z]+$/, (key) => SHORT_NAMES[
 /** The key of a shortcut, as shown. */
 export const keysFor = (id: ShortcutId) => shown(BY_ID[id].keys[0]);
 
-/** A tooltip that names the shortcut too: "Mirror (Shift+M)". */
-export const withKeys = (label: string, id: ShortcutId) => `${label} (${keysFor(id)})`;
+const isOffered = ({ advanced, basic }: Shortcut) => (useLook.getState().advanced ? !basic : !advanced);
+
+/** A tooltip that names the shortcut too, if it has one here: "Mirror (Shift+M)". */
+export const withKeys = (label: string, id: ShortcutId) => (BY_ID[id].basic && !isOffered(BY_ID[id]) ? label : `${label} (${keysFor(id)})`);
 
 /** The keys held down, written like `Shortcut.keys`. */
 export function keysOf(event: KeyboardEvent): string {
@@ -223,13 +251,30 @@ export function keysOf(event: KeyboardEvent): string {
   ].filter(Boolean).join('+');
 }
 
-export function handleKey(event: KeyboardEvent): void {
+/** Whether the focus was last moved with Tab, not by clicking. */
+let isTabbing = false;
+const handlePointer = () => void (isTabbing = false);
+
+function handleKey(event: KeyboardEvent): void {
   // A switch takes no text, so the keys go on working after one was clicked.
   if ((event.target as HTMLElement).closest('input:not([type=checkbox]), textarea, #modal')) return;
-  const shortcut = (openSketch() ? BY_SKETCH_KEYS : BY_KEYS).get(keysOf(event));
-  if (!shortcut || (shortcut.advanced && !useLook.getState().advanced)) return;
+  // Enter presses a button that was reached with Tab. One that was clicked also keeps the focus, but is done with.
+  if (event.key === 'Tab') isTabbing = true;
+  if (event.key === 'Enter' && isTabbing && (event.target as HTMLElement).closest('button, summary, a')) return;
+  const shortcut = (openSketch() ? BY_SKETCH_KEYS : BY_KEYS).get(keysOf(event))?.find(isOffered);
+  if (!shortcut) return;
   event.preventDefault();
   shortcut.run(ARROWS[event.key] ?? [0, 0]);
+}
+
+/** Turns the shortcuts on, until the returned function is called. */
+export function startShortcuts(): () => void {
+  window.addEventListener('keydown', handleKey);
+  window.addEventListener('pointerdown', handlePointer, true);
+  return () => {
+    window.removeEventListener('keydown', handleKey);
+    window.removeEventListener('pointerdown', handlePointer, true);
+  };
 }
 
 /** Puts the cursor into the name of the one selected part. */
@@ -238,11 +283,10 @@ function focusName(): void {
 }
 
 export async function showShortcuts(): Promise<void> {
-  const isShown = (s: Shortcut) => !s.advanced || useLook.getState().advanced;
   const row = ({ keys, label }: Shortcut) =>
     `<li><span>${label}</span>${keys.map((k) => `<kbd>${shown(k)}</kbd>`).join(' ')}</li>`;
   const section = ([title, group]: (typeof GROUPS)[number]) =>
-    `<section><h3>${title}</h3><ul>${Object.values(group).filter(isShown).map(row).join('')}</ul></section>`;
+    `<section><h3>${title}</h3><ul>${Object.values(group).filter(isOffered).map(row).join('')}</ul></section>`;
   await UI.openDialog({
     title: 'Keyboard shortcuts',
     html: `<div class="ts-shortcuts">${GROUPS.map(section).join('')}</div>`,
