@@ -1,9 +1,9 @@
 {
-  "app-kit": "9c65420",
+  "app-kit": "1d20f82",
   "files": {
     "components.css": "da564ad5a742cceb9b76cbc7360b15ba4f4e4eef36668403b1ea9ed54accf7e4",
     "components.js": "a98d64f4f8952555132ef4be067f33fc8b5186e484012548ba23536629f7c1fb",
-    "icons.js": "2a578d9305ab0561727492cff4be577eb10b8ce6dfb16609b44b1c925d187511",
+    "icons.js": "65355274e2a468dcd099dda2fc77d11aa3bf84ab6cd2ff38a035626423aee382",
     "styles.css": "b0c3d4ec1e3d1c616bb60703ddfd879f515eedd0f63db3c8d2b7d4d70c7d5d25",
     "tokens.css": "959d58a771f4a9758ed92ecd042762fcc057cfcccebc165324b5dd72fbcc4ff7"
   }
