@@ -57,5 +57,6 @@ There are two kinds:
   version empty for the newest preview. Nothing is built again: it becomes stable as it is, with notes on everything since the last
   stable release.
 
-The name is the date (UTC) and a number for that day: `v<year>.<month and day>.<number>`. `v2026.1231.1` is the second release of
+The name is the date (UTC), with two digits each for month and day, and a number for that day: `v<year>.<month and day>.<number>`.
+`v2027.0105.0` is the first release of 5 January 2027, and `v2026.1231.1` the second of
 31 December 2026.
