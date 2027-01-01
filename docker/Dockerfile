@@ -13,7 +13,7 @@ WORKDIR /app
 # The port is only published to this computer, see compose.yaml.
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 DATA_DIR=/data
 COPY --from=build /app/dist ./dist
-COPY docker/serve.mjs docker/server.mjs ./
+COPY docker/serve.mjs docker/server.mjs docker/login.mjs ./
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data

@@ -5,6 +5,8 @@ import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 
 const MAX_BODY = 200 * 1024 * 1024;
+/** Enough for a password; anyone can send one, so it must not fill the memory. */
+const MAX_LOGIN_BODY = 10 * 1024;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,15 +25,16 @@ class HttpError extends Error {
   }
 }
 
-const send = (response, status, body = '') => {
+const send = (response, status, body = '', headers = {}) => {
   response.writeHead(status, {
     'Content-Type': 'application/json',
     'Cache-Control': 'no-store',
+    ...headers,
   });
   response.end(body);
 };
 
-async function readBody(request) {
+async function readBody(request, limit = MAX_BODY) {
   // Other websites cannot send this content type here without permission, which is never given.
   if (!request.headers['content-type']?.startsWith('application/json')) {
     throw new HttpError(415, 'Expected application/json');
@@ -40,7 +43,7 @@ async function readBody(request) {
   let length = 0;
   for await (const chunk of request) {
     length += chunk.length;
-    if (length > MAX_BODY) throw new HttpError(413, 'Too large');
+    if (length > limit) throw new HttpError(413, 'Too large');
     chunks.push(chunk);
   }
   const text = Buffer.concat(chunks).toString('utf8');
@@ -81,11 +84,31 @@ async function listWorkspaces(folder) {
   return `[${valid.join(',')}]`;
 }
 
-async function api(request, response, path, { workspaces, settings }) {
+/** Answers what has to do with the login, and refuses everything else without one. Returns whether it has answered. */
+async function guard(request, response, path, login) {
+  if (path === '/api/login' && request.method === 'POST') {
+    const { data } = await readBody(request, MAX_LOGIN_BODY);
+    const { cookie, wait } = login.tryPassword(request, data?.password);
+    if (cookie) send(response, 204, '', { 'Set-Cookie': cookie });
+    else if (wait) send(response, 429, '{"error":"Too many tries"}', { 'Retry-After': wait });
+    else send(response, 403, '{"error":"Wrong password"}');
+    return true;
+  }
+  if (path === '/api/logout' && request.method === 'POST') {
+    send(response, 204, '', { 'Set-Cookie': login.logOut(request) });
+    return true;
+  }
+  if (!login.isLoggedIn(request)) throw new HttpError(401, 'Not logged in');
+  return false;
+}
+
+async function api(request, response, path, { workspaces, settings }, login) {
   const { method } = request;
   if (path === '/api/health' && method === 'GET') {
-    return send(response, 200, '{"app":"tinker-shape"}');
+    const state = login && { login: login.isLoggedIn(request) ? 'done' : 'needed' };
+    return send(response, 200, JSON.stringify({ app: 'tinker-shape', ...state }));
   }
+  if (login && (await guard(request, response, path, login))) return;
   if (path === '/api/settings') {
     if (method === 'GET') return send(response, 200, (await readOptional(settings)) ?? '{}');
     if (method === 'PUT') {
@@ -139,8 +162,9 @@ async function serveApp(request, response, path, readApp) {
 /**
  * Starts serving and resolves to the server once it listens.
  * `readApp` gives the content of a file of the built app by its name, such as `assets/index.js`, or undefined.
+ * With a `login` (see login.mjs), designs and settings are only for those who have the password.
  */
-export async function serve({ port, host, dataDir, readApp }) {
+export async function serve({ port, host, dataDir, readApp, login }) {
   const files = { workspaces: join(dataDir, 'workspaces'), settings: join(dataDir, 'settings.json') };
   await mkdir(files.workspaces, { recursive: true });
 
@@ -152,7 +176,7 @@ export async function serve({ port, host, dataDir, readApp }) {
       } catch {
         throw new HttpError(400, 'Bad address');
       }
-      if (path.startsWith('/api/')) await api(request, response, path, files);
+      if (path.startsWith('/api/')) await api(request, response, path, files, login);
       else await serveApp(request, response, path, readApp);
     } catch (error) {
       if (!error.status) console.error(error);

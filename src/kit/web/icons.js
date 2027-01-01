@@ -27,6 +27,7 @@ const ICONS = {
   down: svg('<path d="M3.5 6L8 10.5 12.5 6" stroke-width="1.8"/>'),
   expandAll: svg('<path d="M4.5 3.5L8 7l3.5-3.5M4.5 9L8 12.5 11.5 9"/>'),
   collapseAll: svg('<path d="M4.5 7L8 3.5 11.5 7M4.5 12.5L8 9l3.5 3.5"/>'),
+  user: svg('<circle cx="8" cy="8" r="6.2"/><circle cx="8" cy="6.3" r="2.1"/><path d="M3.9 12.6a4.4 4.4 0 0 1 8.2 0"/>'),
   cog: svg(
     '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/><circle cx="8" cy="8" r="4.6"/>',
   ),

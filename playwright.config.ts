@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const DATA_DIR = 'node_modules/.cache/e2e-data';
+const LOGIN_DATA_DIR = 'node_modules/.cache/e2e-login-data';
 
 export default defineConfig({
   testDir: 'e2e',
@@ -20,9 +21,11 @@ export default defineConfig({
   },
   projects: [
     // Storage in the browser, as with `npm run dev`.
-    { name: 'browser', testIgnore: 'server.spec.ts', use: { baseURL: 'http://localhost:4317' } },
+    { name: 'browser', testIgnore: ['server.spec.ts', 'login.spec.ts'], use: { baseURL: 'http://localhost:4317' } },
     // Storage in files, as in the Docker image.
     { name: 'server', testMatch: 'server.spec.ts', use: { baseURL: 'http://localhost:4319' } },
+    // The same with a password.
+    { name: 'login', testMatch: 'login.spec.ts', use: { baseURL: 'http://localhost:4320' } },
   ],
   webServer: [
     {
@@ -36,6 +39,13 @@ export default defineConfig({
       url: 'http://localhost:4319/api/health',
       reuseExistingServer: false,
       timeout: 120_000,
+    },
+    {
+      // Uses the app that the server above has built.
+      command: `node -e "fs.rmSync('${LOGIN_DATA_DIR}', { recursive: true, force: true })" && node docker/server.mjs`,
+      env: { PORT: '4320', DATA_DIR: LOGIN_DATA_DIR, PASSWORD: 'only for tests' },
+      url: 'http://localhost:4320/api/health',
+      reuseExistingServer: false,
     },
   ],
 });

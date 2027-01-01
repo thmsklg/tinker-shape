@@ -16,6 +16,7 @@ import { SketchTools, useOpenSketch } from './SketchSettings';
 import { SHAPES_TOOL } from './ShapeLibrary';
 import { showSettings } from './Settings';
 import { ToolGroups, type Tool } from './ToolGroups';
+import { UserMenu } from './UserMenu';
 
 /** Left out in Basic where marked `advanced`. */
 interface Choice {
@@ -195,6 +196,7 @@ export function Toolbar() {
           Export
         </MenuButton>
         <IconButton icon="cog" label="Settings" onClick={() => void showSettings(true)} />
+        <UserMenu />
       </Group>
       {isAdvanced && (
         <div className="ts-tool-row">{isSketching ? <SketchTools /> : <FeatureTools />}</div>

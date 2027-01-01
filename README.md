@@ -54,6 +54,7 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 - **Rounded and chamfered edges,** all at once or picked one by one.
 - **Arrange:** move, rotate, mirror, align, place on the ground, workplane on any face, ruler, snapping.
 - **Export** to STEP, STL, 3MF, OBJ and GLB. **Import** STL, 3MF, OBJ and GLB.
+- **On your own server** too, with a password if you like.
 - **Undo, autosave and previews,** in light, dark or black, with the accent colour you like.
 
 ## What comes next
@@ -93,8 +94,8 @@ Then open http://localhost:5173. To look around, open a file from [`examples`](e
 docker compose -f docker/compose.yaml up -d --build
 ```
 
-Then open http://localhost:8080. Designs and settings are files in the `tinker-shape-data` volume and survive updates. There is no
-login, so the port is only open to your own computer.
+Then open http://localhost:8080. Designs and settings are files in the `tinker-shape-data` volume and survive updates. The port
+is only open to your own computer until you change that, as below.
 
 | To | Run |
 | --- | --- |
@@ -104,6 +105,23 @@ login, so the port is only open to your own computer.
 
 Adding `-v` to `down` also deletes all designs. To keep the files in a folder instead, replace `data:/data` in
 `docker/compose.yaml` with for example `./data:/data`. Create the folder first; user id 1000 must be able to write to it.
+
+**For other computers, with a password.** Create a file `docker/.env`, then run the first command again:
+
+```sh
+PASSWORD='a long one that you use nowhere else'
+ADDRESS=0.0.0.0
+```
+
+`PASSWORD` turns the login on, and `ADDRESS` lets other computers reach the server. Do not set the address alone, or everyone in your
+network can read and delete your designs. Everyone who has the password sees the same designs. A login lasts 30 days; a new password
+ends all of them. Delete the file to go back.
+
+The password travels unencrypted over plain HTTP. At home that may do; to reach the server from the internet, put a reverse proxy with
+HTTPS in front of it (Caddy, Traefik, nginx) and leave `ADDRESS` out if the proxy runs on the same computer. The proxy has to pass on
+`X-Forwarded-Proto`.
+
+`TinkerShape.zip` knows the same `PASSWORD`, as an environment variable. Its address is called `HOST` there.
 
 </details>
 

@@ -8,3 +8,4 @@
 !public
 !docker/serve.mjs
 !docker/server.mjs
+!docker/login.mjs

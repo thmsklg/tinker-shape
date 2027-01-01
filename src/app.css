@@ -179,6 +179,45 @@ button.ts-loose {
   text-transform: uppercase;
 }
 
+/* ---- the login ---- */
+
+.ts-login {
+  position: fixed;
+  inset: 0;
+  z-index: 1000; /* over dialogs and menus that were open when a login ran out */
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: var(--pad);
+  background: var(--bg);
+}
+.ts-login form {
+  box-sizing: border-box;
+  width: 320px;
+  max-width: 100%;
+  padding: 32px;
+  display: grid;
+  gap: 8px;
+}
+.ts-login :is(img, h1, .hint) {
+  margin: 0;
+  justify-self: center;
+}
+.ts-login img {
+  width: 56px;
+}
+.ts-login h1 {
+  font-size: 20px;
+}
+.ts-login label {
+  margin-top: 16px;
+  color: var(--muted);
+}
+.ts-login .ts-problem {
+  margin: 0;
+  min-height: 1.5em; /* so nothing moves when it appears */
+}
+
 /* ---- left: shapes, or features and parts ---- */
 
 .ts-shapes {
