@@ -15,7 +15,7 @@ const VERSION: string = import.meta.env.APP_VERSION;
 const SIZES = UI.SCALES.map((value) => ({ value, label: `${value}%` }));
 
 function SettingsForm() {
-  const { theme, accent, style, scale } = useLook();
+  const { theme, accent, style, scale, grid } = useLook();
   return (
     <>
       <div className="form">
@@ -41,6 +41,18 @@ function SettingsForm() {
         <label>Size</label>
         <div>
           <Dropdown label="Size" options={SIZES} value={scale} onChange={(v) => useLook.setState({ scale: v })} />
+        </div>
+        <label htmlFor="ts-grid">Grid in Advanced</label>
+        <div>
+          <input
+            id="ts-grid"
+            type="checkbox"
+            role="switch"
+            className="switch"
+            title="Advanced shows its planes. This adds the grid that Basic has."
+            checked={grid}
+            onChange={(e) => useLook.setState({ grid: e.target.checked })}
+          />
         </div>
       </div>
       <StylePicker value={style} skip={['rows']} onChange={(v) => useLook.setState({ style: v })} />

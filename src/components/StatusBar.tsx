@@ -12,7 +12,7 @@ const HINTS: Record<Exclude<Mode, 'sketch'>, string> = {
   mirror: 'Click an arrow to mirror the selection along that axis. Esc to finish.',
   align: 'Select two or more shapes (Shift+click), then click a dot to line them up. Esc to finish.',
   edges: 'Click a shape, then its edges. Round or chamfer them on the right. Esc to finish.',
-  plane: 'Click a flat face or a plane in the list to draw on it, or empty space for the ground. Esc to cancel.',
+  plane: 'Click a flat face or a plane to draw on it, or empty space for the ground. Esc to cancel.',
   shell: 'Click a shape, then the faces to leave open. Esc to finish.',
   draft: 'Click a shape, the face that keeps its size, then the faces to tilt. Esc to finish.',
   select: '',

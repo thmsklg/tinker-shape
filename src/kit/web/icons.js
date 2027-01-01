@@ -133,6 +133,21 @@ const ICONS = {
   perpendicular: thin('<path d="M2.5 13.3h11" stroke-width="1.9"/><path d="M6.5 2v10M6.5 7.8h4.5v4"/>'),
   equal: thin('<path d="M4 5.8h8M4 10.2h8" stroke-width="1.9"/>'),
   tangent: thin('<path d="M2.2 12L12 2.2" stroke-width="1.9"/><circle cx="10.6" cy="10" r="3.6"/>'),
+  // parts put together: a shaded part moves, an arrow shows how
+  insert: thin('<path d="M2 7.4l4.5-2 4.5 2v4.8l-4.5 2-4.5-2zM2 7.4l4.5 2 4.5-2M6.5 9.4v4.8M12.5 1.5v5M10 4h5"/>'),
+  pin: thin('<path d="M5.2 1.8h5.6M6.2 1.8v4L3.8 9.2h8.4L9.8 5.8v-4" fill="currentColor" fill-opacity=".4"/><path d="M8 9.2v5.3"/>'),
+  assembly: thin('<path d="M1.8 3.5h5v3h2.5v3H6.8v3h-5z"/><path d="M9.2 3.5h5v9h-5v-1.3h2.3V4.8H9.2z" fill="currentColor" fill-opacity=".4"/>'),
+  mateFastened: thin('<path d="M1.8 4h6.2v8H1.8z"/><path d="M8 4h6.2v8H8z" fill="currentColor" fill-opacity=".4"/><path d="M4.9 8h6.2M4.9 6.6v2.8M11.1 6.6v2.8" stroke-width="1.7"/>'),
+  mateRevolute: thin('<path d="M8 1.2v13.6" stroke-dasharray="1.6 2.2"/><path d="M4.8 5.9C3 6.4 1.8 7.2 1.8 8.1c0 1.7 2.8 3 6.2 3s6.2-1.3 6.2-3c0-1.3-1.6-2.3-4-2.7M12.1 3.7l-1.9 1.7 1.5 2.1"/>'),
+  mateSlider: thin('<path d="M4 5.5h8v5H4z" fill="currentColor" fill-opacity=".4"/><path d="M8 5.5V1.2M8 10.5v4.3M6.2 3L8 1.2 9.8 3M6.2 13L8 14.8 9.8 13"/>'),
+  mateCylindrical: thin('<path d="M8 1.2v13.6M6.2 3L8 1.2 9.8 3M6.2 13L8 14.8 9.8 13"/><path d="M4.8 5.9C3 6.4 1.8 7.2 1.8 8.1c0 1.7 2.8 3 6.2 3s6.2-1.3 6.2-3c0-1.3-1.6-2.3-4-2.7M12.1 3.7l-1.9 1.7 1.5 2.1"/>'),
+  matePlanar: thin('<path d="M1.5 10.3L8 7l6.5 3.3L8 13.6z"/><path d="M5 10.3l3-1.5 3 1.5-3 1.5z" fill="currentColor" fill-opacity=".4"/><path d="M3 3.5h10M4.8 1.7L3 3.5l1.8 1.8M11.2 1.7L13 3.5l-1.8 1.8"/>'),
+  mateBall: thin('<circle cx="8" cy="7.4" r="2.9" fill="currentColor" fill-opacity=".4"/><path d="M10.2 5.2l3.6-3.6" stroke-width="1.9"/><path d="M2.2 8.4h1.3a4.6 4.6 0 0 0 9 0h1.3v5.8H2.2z"/>'),
+  // lists of parts and features
+  eye: thin('<path d="M1.5 8C3 5.2 5.3 3.8 8 3.8S13 5.2 14.5 8C13 10.8 10.7 12.2 8 12.2S3 10.8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
+  eyeOff: thin('<path d="M6.2 4.1A7 7 0 0 1 8 3.8c2.7 0 5 1.4 6.5 4.2a9 9 0 0 1-1.9 2.4M10.2 11.8a7 7 0 0 1-2.2.4c-2.7 0-5-1.4-6.5-4.2a9 9 0 0 1 2.4-2.8M2.5 2.5l11 11"/>'),
+  origin: thin('<circle cx="8" cy="8" r="4"/><circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/><path d="M8 1.5V4M8 12v2.5M1.5 8H4M12 8h2.5"/>'),
+  filter: thin('<path d="M2 3h12L9.5 8.5v3.3l-3 1.7v-5z"/>'),
 }
 
 // Fill every [data-icon] element below root. Safe to call again: an icon that is already there is replaced, not added twice.

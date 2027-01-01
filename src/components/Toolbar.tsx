@@ -4,7 +4,7 @@ import { exportAs, openFile, saveProjectFile, type FileFormat } from '../app/fil
 import { extrudeSketch, loftSketches, repeatSelection, revolveSketch, sweepSketch } from '../app/making';
 import { startSketch } from '../app/sketching';
 import { showWorkspaces } from '../app/routes';
-import { withKeys } from '../app/shortcuts';
+import { withKeys, type ShortcutId } from '../app/shortcuts';
 import { findBody, findFeature } from '../document/features';
 import type { GroupOp } from '../document/types';
 import { IMPORT_EXTENSIONS } from '../geometry/importers';
@@ -13,7 +13,7 @@ import { useDocument } from '../state/documentStore';
 import { useEditor, type Mode } from '../state/editorStore';
 import { useLook } from '../state/lookStore';
 import { SketchTools, useOpenSketch } from './SketchSettings';
-import { SHAPE_TOOLS } from './ShapeLibrary';
+import { SHAPES_TOOL } from './ShapeLibrary';
 import { showSettings } from './Settings';
 import { ToolGroups, type Tool } from './ToolGroups';
 
@@ -24,12 +24,13 @@ interface Choice {
   advanced?: boolean;
 }
 
-const MODES: (Choice & { mode: Mode })[] = [
-  { mode: 'mirror', icon: 'mirror', label: withKeys('Mirror', 'mirror') },
-  { mode: 'align', icon: 'align', label: withKeys('Align', 'align') },
-  { mode: 'edges', icon: 'roundEdge', label: withKeys('Round edges', 'edges'), advanced: true },
-  { mode: 'workplane', icon: 'plane', label: withKeys('Workplane', 'workplane') },
-  { mode: 'ruler', icon: 'ruler', label: withKeys('Ruler', 'ruler') },
+/** Each also has a shortcut of the same name. */
+const MODES: (Choice & { mode: Extract<Mode, ShortcutId> })[] = [
+  { mode: 'mirror', icon: 'mirror', label: 'Mirror' },
+  { mode: 'align', icon: 'align', label: 'Align' },
+  { mode: 'edges', icon: 'roundEdge', label: 'Fillet', advanced: true },
+  { mode: 'workplane', icon: 'plane', label: 'Workplane' },
+  { mode: 'ruler', icon: 'ruler', label: 'Ruler' },
 ];
 
 const COMBINE: (Choice & { op: GroupOp })[] = [
@@ -122,7 +123,7 @@ function useTools(): Tool[][] {
     ],
     [
       ...moving,
-      ...MODES.filter(isShown).map(({ mode: m, icon, label }) => ({ id: m, icon, label, on: mode === m, run: () => switchMode(m) })),
+      ...MODES.filter(isShown).map(({ mode: m, icon, label }) => ({ id: m, icon, label: withKeys(label, m), on: mode === m, run: () => switchMode(m) })),
       { id: 'ground', icon: 'ground', label: withKeys('Place on ground', 'ground'), disabled: !count, run: () => void actions.placeOnGround() },
     ],
   ];
@@ -153,8 +154,8 @@ function FeatureTools() {
       { id: 'draft', icon: 'draft', label: 'Draft: tilt the sides of a part', on: mode === 'draft', run: () => switchMode('draft') },
       { id: 'pattern', icon: 'patternLine', label: 'Pattern: repeat a part', items: PATTERNS },
     ],
-    SHAPE_TOOLS,
     ...tools,
+    [SHAPES_TOOL],
   ];
   return <ToolGroups bar="advanced" groups={groups} />;
 }

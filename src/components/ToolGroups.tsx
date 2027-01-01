@@ -12,10 +12,6 @@ export interface Tool {
   label: string;
   on?: boolean;
   disabled?: boolean;
-  /** Colour of the icon, for the shapes. */
-  color?: string;
-  /** What it carries when it is dragged onto the scene. */
-  drag?: { type: string; data: string };
   /** A tool either does something or opens a menu. */
   run?(): void;
   items?: MenuItem[];
@@ -24,25 +20,10 @@ export interface Tool {
 const DRAG_TYPE = 'application/x-tinkershape-tool';
 const nameOf = (tool: Tool) => tool.label.split(/:| \(/)[0];
 
-function ToolButton({ tool }: { tool: Tool }) {
-  const { icon, label, on, disabled, color, drag, run, items } = tool;
-  if (items) return <MenuButton icon={icon} label={label} items={items} />;
-  if (!drag) return <IconButton icon={icon} label={label} on={on} disabled={disabled} onClick={run!} />;
-  return (
-    <button
-      className="icon"
-      draggable
-      aria-label={nameOf(tool)}
-      title={label}
-      onDragStart={(e) => e.dataTransfer.setData(drag.type, drag.data)}
-      onClick={run}
-    >
-      <span style={{ color }}>
-        <Icon name={icon} />
-      </span>
-    </button>
-  );
-}
+const ToolButton = ({ tool: { icon, label, on, disabled, run, items } }: { tool: Tool }) =>
+  items
+    ? <MenuButton icon={icon} label={label} items={items} />
+    : <IconButton icon={icon} label={label} on={on} disabled={disabled} onClick={run!} />;
 
 /** A tool while the toolbar is being arranged: it can be dragged, and a click shows where it can go. */
 const LooseTool = ({ tool, onClick }: { tool: Tool; onClick(button: HTMLElement): void }) => (
@@ -55,9 +36,7 @@ const LooseTool = ({ tool, onClick }: { tool: Tool; onClick(button: HTMLElement)
     onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, tool.id)}
     onClick={(e) => onClick(e.currentTarget)}
   >
-    <span style={{ color: tool.color }}>
-      <Icon name={tool.icon} />
-    </span>
+    <Icon name={tool.icon} />
   </button>
 );
 

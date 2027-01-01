@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { NEW } from './app';
-import { click, dialog, features, field, startSketch, status, VIEW_HEIGHT } from './advanced';
+import { addShape, click, dialog, features, field, startSketch, status, VIEW_HEIGHT } from './advanced';
 
 const errors: string[] = [];
 
@@ -42,13 +42,13 @@ test('draw a plate with a hole, size it, and extrude it', async ({ page }) => {
   await field(page, 'Extrude depth').fill('8');
   await field(page, 'Extrude depth').press('Enter');
   await expect(field(page, 'Height')).toHaveValue('8');
-  await expect(features(page)).toContainText('Extrude8 mm');
+  await expect(features(page)).toContainText('Extrude 18 mm');
   await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
   await page.screenshot({ path: 'test-results/extruded.png' });
 
   // Changing the sketch afterwards changes the part, also after a reload.
   await page.reload();
-  await features(page).getByRole('button', { name: 'Sketch', exact: true }).click();
+  await features(page).getByRole('button', { name: 'Sketch 1', exact: true }).click();
   await page.getByRole('button', { name: 'Length 50' }).click();
   await value.fill('60');
   await value.press('Enter');
@@ -112,7 +112,7 @@ test('drag a corner, and drop a loose end on another point', async ({ page }) =>
 });
 
 test('cut a sketch out of a box, and back', async ({ page }) => {
-  await page.locator('.ts-tool-row').getByRole('button', { name: 'Box', exact: true }).click();
+  await addShape(page, 'Box');
   await field(page, 'Height').fill('10');
   await field(page, 'Height').press('Enter');
   await startSketch(page);

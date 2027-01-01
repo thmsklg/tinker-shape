@@ -3,18 +3,19 @@ import { createSketch, newId } from '../document/factory';
 import { findBody, findSketch, madeFrom, visibleBodies } from '../document/features';
 import { planeOn } from '../document/operations';
 import { placesOf } from '../document/sketch';
-import type { EdgeRef, Feature, Rule, SketchFeature } from '../document/types';
+import type { EdgeRef, Rule, SketchFeature } from '../document/types';
 import { flattened, seenFrom, withEdge } from '../document/usedEdges';
 import { plainNumber, ruleFormula, rulePath } from '../document/variables';
 import {
   anchorsOf, constrained, dimensionFor, isDimension, withValue, without, type Constraint,
 } from '../sketch/rules';
 import type { Drag } from '../sketch/solver';
-import { useDocument, wholeDoc } from '../state/documentStore';
+import { useDocument } from '../state/documentStore';
 import { GROUND, useEditor, type Workplane } from '../state/editorStore';
 import { useSketch } from '../state/sketchStore';
-import { guard, setFormula } from './actions';
+import { changeWithFaces, guard, roundPickedEdges, setFormula } from './actions';
 import { change, commit, measure } from './commit';
+import { nextName } from './naming';
 import { loadedSolver, loadSolver } from './solver';
 
 const doc = () => useDocument.getState().doc;
@@ -30,11 +31,6 @@ export function openSketch(): SketchFeature | undefined {
   return mode === 'sketch' && openFeature ? findSketch(doc(), openFeature) : undefined;
 }
 
-export const nextName = (kind: Feature['kind'], label: string) => {
-  const count = wholeDoc(useDocument.getState()).features.filter((f) => f.kind === kind).length;
-  return count ? `${label} ${count + 1}` : label;
-};
-
 /** Starts a sketch on the plane in use, or first asks for one where there are faces to choose from. */
 export function startSketch(): void {
   const { workplane, mode, set } = editor();
@@ -48,7 +44,7 @@ export function startSketch(): void {
 /** Starts a sketch on a plane. One on a face stays on it, however the part changes. */
 export const sketchOn = ({ on, ...plane }: Workplane) =>
   guard('Starting the sketch', async () => {
-    const name = nextName('sketch', 'Sketch');
+    const name = nextName('Sketch');
     // The part may have been deleted since its face was chosen.
     const sketch = on && findBody(doc(), on.body)
       ? { ...createSketch(planeOn(doc(), on.body, plane), name), on }
@@ -83,6 +79,21 @@ export function finishSketch(): void {
   useSketch.getState().use('pick');
   editor().set({ mode: 'select', openFeature: undefined, workplane: before });
   if (sketch && !sketch.curves.length && !madeFrom(doc(), sketch.id).length) removeSketch(sketch.id);
+}
+
+/** Enter, or the tick of the dialog: applies what is picked, or closes what is open. */
+export function finish(): void {
+  const { mode, pickedEdges, pickedFaces } = editor();
+  if (mode === 'edges' && pickedEdges.length) return roundPickedEdges('round');
+  if ((mode === 'shell' || mode === 'draft') && pickedFaces.length) return changeWithFaces(mode);
+  close();
+}
+
+/** Closes the dialog. */
+export function close(): void {
+  finishSketch();
+  editor().set({ mode: 'select' });
+  editor().select([]);
 }
 
 const removeSketch = (id: string) =>

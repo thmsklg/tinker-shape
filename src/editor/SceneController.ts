@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { activeTool, addShape, pickEdge, pickFace, placeBodies } from '../app/actions';
+import { choosePlane, deselect, hasGrid, isPartHidden } from '../app/showing';
 import { openSketch, sketchOn, takeEdge } from '../app/sketching';
 import { findFeature, findSketch, madeFrom, visibleBodies } from '../document/features';
 import { onPlane, planeTurn, pointsOf } from '../document/sketch';
@@ -9,13 +10,14 @@ import { clean, toQuaternion, toRotation } from '../document/transform';
 import type { Body, EdgeRef, PrimitiveKind, SketchFeature, Vec3 } from '../document/types';
 import { UI } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
-import { GROUND, PICKS_FACES, useEditor, type ViewControls, type ViewName, type Workplane as Placement } from '../state/editorStore';
+import { GROUND, isShown, ORIGIN, PICKS_FACES, PLANES, useEditor, type ViewControls, type ViewName, type Workplane as Placement } from '../state/editorStore';
 import { useSketch } from '../state/sketchStore';
 import { useLook } from '../state/lookStore';
 import { createLights, createRenderer, HOME_DIRECTION } from './appearance';
 import { AxisButtons } from './AxisButtons';
 import { BodyViews } from './BodyViews';
 import { onThemeChange } from './colours';
+import { DefaultPlanes } from './DefaultPlanes';
 import { EdgePicker } from './EdgePicker';
 import { FaceMarks, type MarkedFace } from './FaceMarks';
 import { Projection } from './Projection';
@@ -32,6 +34,8 @@ export const SHAPE_DRAG_TYPE = 'application/x-tinker-shape';
 const GIZMO_LIFT_PX = 30;
 /** How close to a corner the ruler has to be to snap to it. */
 const VERTEX_REACH_PX = 12;
+/** How close to the edge of a plane a click selects it. */
+const PLANE_REACH_PX = 5;
 const HOME_DISTANCE = 260;
 /** The least a view shows around the middle of the design (mm). */
 const SMALLEST_RADIUS = 50;
@@ -98,6 +102,7 @@ export class SceneController implements ViewControls {
 
   private bodies = new BodyViews(() => this.sync());
   private workplane = new Workplane();
+  private planes = new DefaultPlanes();
   private edges: EdgePicker;
   private ruler: Ruler;
   private faces = new FaceMarks();
@@ -142,7 +147,7 @@ export class SceneController implements ViewControls {
 
     this.camera.up.copy(UP);
     this.scene.add(
-      ...createLights(), this.workplane.object, this.bodies.object, this.edges.object,
+      ...createLights(), this.workplane.object, this.planes.object, this.bodies.object, this.edges.object,
       this.faces.object, this.ruler.object, this.sketches.object, this.pivot,
     );
 
@@ -187,6 +192,7 @@ export class SceneController implements ViewControls {
     this.sync();
     this.renderer.setAnimationLoop(() => {
       this.liftGizmo();
+      this.planes.turnTo(this.camera);
       this.renderer.render(this.scene, this.camera);
       this.ruler.place();
       this.sketches.place();
@@ -201,8 +207,8 @@ export class SceneController implements ViewControls {
     this.cleanup.forEach((f) => f());
     this.values.close();
     const parts = [
-      this.bodies, this.workplane, this.edges, this.faces, this.ruler, this.sketches, this.sizes, this.axisButtons,
-      this.gizmo, this.orbit, this.cube, this.renderer,
+      this.bodies, this.workplane, this.planes, this.edges, this.faces, this.ruler, this.sketches, this.sizes,
+      this.axisButtons, this.gizmo, this.orbit, this.cube, this.renderer,
     ];
     parts.forEach((part) => part.dispose());
     this.canvas.remove();
@@ -241,15 +247,30 @@ export class SceneController implements ViewControls {
   }
 
   face(sketch: SketchFeature): void {
-    const around = new THREE.Box3().setFromPoints(
-      pointsOf(sketch).map(({ at }) => new THREE.Vector3(...onPlane(sketch.plane, at))),
-    );
-    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(planeTurn(sketch.plane));
+    const points = pointsOf(sketch).map(({ at }) => new THREE.Vector3(...onPlane(sketch.plane, at)));
+    this.lookAlong(this.normalOf(sketch.plane), new THREE.Box3().setFromPoints(points));
+  }
+
+  lookStraight(): void {
+    const { workplane, hovered, notify } = useEditor.getState();
+    const pointedAt = PLANES.find((p) => p.name === hovered)?.plane;
+    const plane = openSketch()?.plane ?? pointedAt ?? (workplane === GROUND ? undefined : workplane);
+    if (!plane) return notify('Select a plane first, or open a sketch.');
+    const normal = this.normalOf(plane);
+    const isThereAlready = this.camera.position.clone().sub(this.orbit.target).angleTo(normal) < 2 * POLE_GAP;
+    this.lookAlong(isThereAlready ? normal.negate() : normal, this.bodies.roughBox());
+  }
+
+  private normalOf = (plane: Placement) => new THREE.Vector3(0, 0, 1).applyQuaternion(planeTurn(plane));
+
+  /** Shows all of `around`, seen from the side the normal points to. */
+  private lookAlong(normal: THREE.Vector3, around: THREE.Box3): void {
+    const direction = normal.clone();
     // Not quite straight down, or the camera would not know which way is up.
-    normal.y -= POLE_GAP;
+    direction.y -= POLE_GAP;
     const radius = Math.max(around.getSize(new THREE.Vector3()).length() / 2, SMALLEST_RADIUS);
     around.getCenter(this.orbit.target);
-    this.camera.position.copy(this.orbit.target).addScaledVector(normal.normalize(), radius * 3.2);
+    this.camera.position.copy(this.orbit.target).addScaledVector(direction.normalize(), radius * 3.2);
     this.orbit.update();
   }
 
@@ -286,12 +307,13 @@ export class SceneController implements ViewControls {
 
   // ---- document → scene ---------------------------------------------------
 
-  /** The open sketch, and those that nothing has been made from yet. Basic shows none. */
+  /** The open sketch, and those that nothing has been made from yet or that the user shows. Basic shows none. */
   private syncSketches(): void {
     const { doc } = useDocument.getState();
+    const editor = useEditor.getState();
     const open = openSketch();
     const others = doc.features.flatMap((f) =>
-      f.kind === 'sketch' && f.id !== open?.id && !madeFrom(doc, f.id).length ? (findSketch(doc, f.id) ?? []) : [],
+      f.kind === 'sketch' && f.id !== open?.id && isShown(editor, f.id, !madeFrom(doc, f.id).length) ? (findSketch(doc, f.id) ?? []) : [],
     );
     this.sketches.update(open, useLook.getState().advanced ? others : []);
   }
@@ -307,6 +329,8 @@ export class SceneController implements ViewControls {
     // While edges are picked, only those are coloured.
     this.bodies.sync(doc, mode === 'edges' ? [] : selection);
     this.workplane.update(workplane, snap, mode === 'sketch' ? planeTurn(workplane) : undefined);
+    this.workplane.object.visible = hasGrid();
+    this.syncPlanes();
     this.syncSketches();
     this.syncEdges();
     this.syncFaces();
@@ -315,6 +339,36 @@ export class SceneController implements ViewControls {
 
     // Leave the gizmo alone while the user is holding it.
     if (!this.gizmo.dragging) this.attachGizmo();
+  }
+
+  private syncPlanes(): void {
+    const editor = useEditor.getState();
+    const isAdvanced = useLook.getState().advanced;
+    const names = PLANES.map((p) => p.name);
+    const chosen = PLANES.find((p) => p.plane === editor.workplane)?.name;
+    this.planes.update({
+      shown: isAdvanced ? names.filter((name) => isShown(editor, name)) : [],
+      marked: names.filter((name) => name === chosen || name === editor.hovered),
+      isOriginShown: isAdvanced && isShown(editor, ORIGIN),
+      isOriginMarked: editor.hovered === ORIGIN,
+      around: this.bodies.roughBox(),
+    });
+  }
+
+  /** The default plane under the pointer, where no part is. To draw on, all of it counts, otherwise its edge and name. */
+  private planeAt(raycaster: THREE.Raycaster): string | undefined {
+    if (this.bodies.hit(raycaster)) return undefined;
+    const reach = PLANE_REACH_PX * this.projection.perPixel(new THREE.Vector3());
+    return this.planes.pick(raycaster, useEditor.getState().mode === 'plane' ? undefined : reach);
+  }
+
+  /** Lights up the plane that a click would select. */
+  private hoverPlane(event: PointerEvent): void {
+    const { mode, hovered, set } = useEditor.getState();
+    const plane = this.gizmo.axis ? undefined : this.planeAt(this.aim(event));
+    if (plane !== hovered) set({ hovered: plane });
+    if (mode === 'select') this.canvas.style.cursor = plane ? 'pointer' : '';
+    else if (plane) this.canvas.style.cursor = 'pointer';
   }
 
   /** Shows the edges that can be picked: to be rounded, or to be used in a sketch. */
@@ -386,7 +440,7 @@ export class SceneController implements ViewControls {
     const body = visibleBodies(doc).find((b) => b.id === selection[0]);
     const view = body && this.bodies.get(body.id);
     // While rotating, the knobs would sit on top of the rotation rings.
-    return body && view ? { body, view, resizable: activeTool() !== 'rotate' } : null;
+    return body && view && !isPartHidden(body.id) ? { body, view, resizable: activeTool() !== 'rotate' } : null;
   }
 
   private placeAxisButtons(): void {
@@ -603,6 +657,7 @@ export class SceneController implements ViewControls {
       const isOver = this.edges.hover(raycaster, this.bodies.hit(raycaster)?.distance);
       this.canvas.style.cursor = isOver ? 'pointer' : '';
     }
+    if (!gesture && event.target === this.canvas && ['select', 'plane'].includes(useEditor.getState().mode)) this.hoverPlane(event);
     if (gesture?.kind !== 'move') return;
     const travelled = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
     if (!gesture.moved && travelled < DRAG_THRESHOLD_PX) return;
@@ -680,7 +735,8 @@ export class SceneController implements ViewControls {
       case 'plane': {
         const face = this.faceAt(raycaster);
         const plane = face && this.planeOf(face);
-        if (!face) void sketchOn(GROUND);
+        const chosen = PLANES.find((p) => p.name === this.planeAt(raycaster));
+        if (!face) void sketchOn(chosen?.plane ?? GROUND);
         else if (plane) void sketchOn(plane);
         else editor.notify('A sketch needs a flat face.');
         return;
@@ -702,8 +758,11 @@ export class SceneController implements ViewControls {
         else if (hit) editor.select([hit.object.userData.id as string]);
         return;
       }
-      default:
-        if (!event.shiftKey) editor.select([]);
+      default: {
+        const chosen = PLANES.find((p) => p.name === this.planeAt(raycaster));
+        if (chosen) choosePlane(chosen.plane);
+        else if (!event.shiftKey) deselect();
+      }
     }
   }
 

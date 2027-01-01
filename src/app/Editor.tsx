@@ -13,7 +13,7 @@ import { useLook } from '../state/lookStore';
 import { loadProject } from '../storage/session';
 import { settleLoaded } from './commit';
 import { showWorkspaces } from './routes';
-import { handleKey } from './shortcuts';
+import { startShortcuts } from './shortcuts';
 import { useWindowTitle } from './windowTitle';
 
 export function Editor({ id }: { id: string }) {
@@ -45,9 +45,9 @@ export function Editor({ id }: { id: string }) {
   // Before the editor is seen, so that no key is lost that is pressed straight away.
   useLayoutEffect(() => {
     if (!loaded) return;
-    window.addEventListener('keydown', handleKey);
+    const stop = startShortcuts();
     return () => {
-      window.removeEventListener('keydown', handleKey);
+      stop();
       useEditor.getState().set({ customising: false });
     };
   }, [loaded]);
@@ -60,7 +60,7 @@ export function Editor({ id }: { id: string }) {
       <Toolbar />
       {sidebar && (
         <aside className="ui-side ts-side" aria-label={advanced ? 'Features and parts' : 'Shapes'}>
-          <div className="ui-fade ts-scroll">{advanced ? <FeatureList /> : <ShapeLibrary />}</div>
+          {advanced ? <FeatureList /> : <div className="ui-fade ts-scroll"><ShapeLibrary /></div>}
         </aside>
       )}
       <Viewport>{advanced && <FeatureDialog />}</Viewport>

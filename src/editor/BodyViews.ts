@@ -5,6 +5,7 @@ import type { Doc, Vec3 } from '../document/types';
 import { getMesh } from '../geometry/client';
 import type { BodyMesh, Problem } from '../geometry/evaluate';
 import { useEditor } from '../state/editorStore';
+import { isPartHidden } from '../app/showing';
 import { createGeometry, createMaterial, styleMaterial } from './appearance';
 import { themeColour } from './colours';
 
@@ -49,6 +50,7 @@ export class BodyViews {
       const view = this.views.get(body.id) ?? this.add(body.id);
       const { mesh, edges } = view;
       view.size = body.size;
+      mesh.visible = !isPartHidden(body.id);
       mesh.position.set(...body.position);
       mesh.quaternion.copy(toQuaternion(body.rotation));
       styleMaterial(mesh.material, body);
@@ -139,9 +141,11 @@ export class BodyViews {
     this.views.delete(id);
   }
 
+  private seen = () => [...this.views.values()].filter((v) => v.mesh.visible);
+
   /** The nearest point of any body under the pointer. */
   hit(raycaster: THREE.Raycaster): THREE.Intersection<THREE.Mesh> | undefined {
-    const meshes = [...this.views.values()].map((v) => v.mesh);
+    const meshes = this.seen().map((v) => v.mesh);
     return raycaster.intersectObjects<THREE.Mesh>(meshes, false)[0];
   }
 
@@ -158,16 +162,16 @@ export class BodyViews {
     return cached.box;
   }
 
-  /** The box around these bodies, or around all of them. Empty until their shapes have arrived. */
-  boxAround(ids: string[] = [...this.views.keys()]): THREE.Box3 {
+  /** The box around these bodies, or around all that are shown. Empty until their shapes have arrived. */
+  boxAround(ids: string[] = this.seen().map((v) => v.id)): THREE.Box3 {
     return ids
       .flatMap((id) => this.views.get(id) ?? [])
       .reduce((box, view) => box.union(this.box(view)), new THREE.Box3());
   }
 
-  /** Around all bodies, for the camera: where a shape has not arrived yet, its size in the design will do. */
+  /** Around all bodies that are shown, for the camera and the planes: where a shape has not arrived yet, its size in the design will do. */
   roughBox(): THREE.Box3 {
-    return [...this.views.values()].reduce((box, view) => {
+    return this.seen().reduce((box, view) => {
       if (view.data) return box.union(this.box(view));
       view.mesh.updateMatrixWorld();
       const size = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(...view.size));

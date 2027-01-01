@@ -39,7 +39,7 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 ## What it does today
 
 - **Exact geometry.** Curves are real curves, not strips of triangles, thanks to the OpenCascade kernel.
-- **Shapes:** box, cylinder, sphere, cone, ring and text, solid or as a hole.
+- **Shapes:** box, cylinder, sphere, cone, ring and text, solid or as a hole. Advanced keeps them in one menu at the end of the toolbar.
 - **Combine:** group, subtract, intersect, and ungroup again whenever you like.
 - **Sketches** in Advanced: lines, rectangles, circles and arcs, held together by constraints and dimensions. Trim, extend, offset, round
   a corner, or use the edges of a part. A sketch on a face stays on it, however the part changes.
@@ -47,7 +47,8 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 - **Shell and draft,** and **patterns** in rows, around an axis or mirrored.
 - **Variable table:** give a number a name, a type and a description, and type `width / 2` wherever a size, distance or angle goes.
 - **A toolbar you arrange yourself:** right-click a tool to hide it, or to move tools and bring hidden ones back.
-- **The feature list** can be rolled back to change something earlier, and its steps dragged into another order.
+- **The feature list** can be rolled back to change something earlier, and its steps dragged into another order. A filter finds
+  a step by name or type, and an eye hides planes, sketches and parts.
 - **Rounded and chamfered edges,** all at once or picked one by one.
 - **Arrange:** move, rotate, mirror, align, place on the ground, workplane on any face, ruler, snapping.
 - **Export** to STEP, STL, 3MF, OBJ and GLB. **Import** STL, 3MF, OBJ and GLB.
@@ -125,10 +126,11 @@ Press **?** in the app for the whole list. The keys are Onshape's wherever it ha
 | Click empty space, Esc | Deselect |
 | T, R | Basic: show or hide the arrows, the rings. Advanced: transform the selected part with them |
 | Shift+M, L | Mirror, align |
-| W, [ or M | Workplane, ruler |
+| [ or M, W | Ruler, workplane (W only in Basic) |
 | Shift+F | Round or chamfer single edges (Advanced) |
 | D, H | Place on the ground, switch between solid and hole |
-| Arrow keys | Nudge; with Shift ten times as far, with Alt up and down. With nothing selected: turn the view |
+| Arrow keys | Turn the view, with Shift by 90°, with Ctrl a little |
+| Arrow keys with a shape selected (Basic) or a transform open (Advanced) | Nudge; with Shift ten times as far, with Alt up and down |
 | Shift+S, Shift+E, Shift+W | Sketch, extrude, revolve (Advanced) |
 | In a sketch: L, G, R, C, A, D | Line, rectangle from a corner or the middle, circle, arc, dimension |
 | In a sketch: M, X, O, Shift+F | Trim, extend, offset, round a corner |
@@ -138,6 +140,10 @@ Press **?** in the app for the whole list. The keys are Onshape's wherever it ha
 | Shift+N | Rename the selected part |
 | Ctrl+G, Ctrl+Shift+G | Group, ungroup |
 | Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z | Undo, redo |
+| P, Shift+H | Show or hide the planes, the sketches (Advanced) |
+| Y, Shift+I, Shift+Y | Hide the selected parts, show only those, show all parts (Advanced) |
+| N | Look straight at the sketch or the selected plane, again from behind (Advanced) |
+| Enter | Apply what is picked, or close the dialog (Advanced) |
 | Ctrl+B | Show or hide the left panel |
 
 ## Contributing

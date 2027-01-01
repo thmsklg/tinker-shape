@@ -29,3 +29,9 @@ export async function startSketch(page: Page) {
   if (isAsking) await page.keyboard.press('Shift+S');
   await expect(page.getByTestId('sketch-settings')).toBeVisible();
 }
+
+/** Advanced keeps the ready-made shapes in a menu at the end of the toolbar. */
+export async function addShape(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Shapes: add a ready-made one' }).click();
+  await page.getByRole('menuitem', { name }).click();
+}
