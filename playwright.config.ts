@@ -5,7 +5,11 @@ const DATA_DIR = 'node_modules/.cache/e2e-data';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: 4,
+  // CI draws every 3D view on the processor, where more at once only make each other slower.
+  workers: process.env.CI ? 2 : 4,
+  timeout: 60_000,
+  // The geometry kernels load on first use, which takes a busy computer more than the usual 5 seconds.
+  expect: { timeout: 15_000 },
   use: {
     ...devices['Desktop Chrome'],
     // Windows always has Edge, so nothing has to be downloaded there.

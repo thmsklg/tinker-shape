@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { FeatureDialog } from '../components/FeatureDialog';
 import { FeatureList } from '../components/FeatureList';
 import { Inspector, SelectionTitle } from '../components/Inspector';
@@ -42,7 +42,8 @@ export function Editor({ id }: { id: string }) {
     };
   }, [id]);
 
-  useEffect(() => {
+  // Before the editor is seen, so that no key is lost that is pressed straight away.
+  useLayoutEffect(() => {
     if (!loaded) return;
     window.addEventListener('keydown', handleKey);
     return () => {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { recipeFor, recipeKey, rootOf, visibleBodies, type Recipe } from '../document/features';
 import { boundsOf, toQuaternion } from '../document/transform';
-import type { Doc } from '../document/types';
+import type { Doc, Vec3 } from '../document/types';
 import { getMesh } from '../geometry/client';
 import type { BodyMesh, Problem } from '../geometry/evaluate';
 import { useEditor } from '../state/editorStore';
@@ -17,6 +17,8 @@ export interface BodyView {
   id: string;
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  /** Its size in the design, known before its shape has arrived. */
+  size: Vec3;
   /** The geometry on show, once it has arrived. */
   data?: BodyMesh;
   /** Key of the geometry that is wanted, and of the one on show. */
@@ -46,6 +48,7 @@ export class BodyViews {
     for (const body of bodies) {
       const view = this.views.get(body.id) ?? this.add(body.id);
       const { mesh, edges } = view;
+      view.size = body.size;
       mesh.position.set(...body.position);
       mesh.quaternion.copy(toQuaternion(body.rotation));
       styleMaterial(mesh.material, body);
@@ -120,7 +123,7 @@ export class BodyViews {
     );
     mesh.add(edges);
     this.object.add(mesh);
-    const view: BodyView = { id, mesh, edges, wanted: '', shown: '', problems: [] };
+    const view: BodyView = { id, mesh, edges, size: [0, 0, 0], wanted: '', shown: '', problems: [] };
     this.views.set(id, view);
     return view;
   }
@@ -160,6 +163,16 @@ export class BodyViews {
     return ids
       .flatMap((id) => this.views.get(id) ?? [])
       .reduce((box, view) => box.union(this.box(view)), new THREE.Box3());
+  }
+
+  /** Around all bodies, for the camera: where a shape has not arrived yet, its size in the design will do. */
+  roughBox(): THREE.Box3 {
+    return [...this.views.values()].reduce((box, view) => {
+      if (view.data) return box.union(this.box(view));
+      view.mesh.updateMatrixWorld();
+      const size = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(...view.size));
+      return box.union(size.applyMatrix4(view.mesh.matrixWorld));
+    }, new THREE.Box3());
   }
 
   dispose(): void {
