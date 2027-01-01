@@ -226,7 +226,7 @@ export class SceneController implements ViewControls {
   }
 
   setView(view: ViewName): void {
-    const box = this.bodies.boxAround();
+    const box = this.bodies.roughBox();
     const target = new THREE.Vector3();
     if (view !== 'home' && !box.isEmpty()) box.getCenter(target);
     const radius = box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length() / 2;
