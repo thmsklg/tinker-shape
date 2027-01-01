@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-windows/
 test-results/
 playwright-report/
 docker/data/

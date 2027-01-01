@@ -64,13 +64,16 @@ TinkerShape is young. These are planned and **not there yet**:
 
 ## Get started
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+**Windows:** download `TinkerShape.exe` from [Releases](https://github.com/thmsklg/tinker-shape/releases) and double-click it. Nothing else
+is needed. It opens in a window of its own, and closing that window ends it. Windows may warn that it does not know the app, because the
+file is not signed: choose **More info**, then **Run anyway**.
 
-**Ready to run:** download `TinkerShape.zip` from [Releases](https://github.com/thmsklg/tinker-shape/releases), unpack it, and start
-`start.cmd` (Windows) or `./start.sh` (macOS, Linux). Then open http://localhost:8080. A release marked **Pre-release** is a preview: it
-has the newest changes, but has been tried less.
+**macOS and Linux:** install [Node.js](https://nodejs.org) 22.12 or newer, download `TinkerShape.zip` from the same page, unpack it and start
+`./start.sh`. Then open http://localhost:8080. It works on Windows too, with `start.cmd`.
 
-**From the source:**
+A release marked **Pre-release** is a preview: it has the newest changes, but has been tried less.
+
+**From the source**, with Node.js:
 
 ```sh
 git clone https://github.com/thmsklg/tinker-shape.git
@@ -110,7 +113,7 @@ Adding `-v` to `down` also deletes all designs. To keep the files in a folder in
 </picture>
 
 Designs are saved as you work. With `npm run dev` they live in the browser's storage, where clearing the site's data deletes them.
-The release and the Docker image keep them as files. To move or share a design, save it as a `.tshape.json` file and open it
+The release and the Docker image keep them as files; on Windows they are in `%LOCALAPPDATA%\TinkerShape`. To move or share a design, save it as a `.tshape.json` file and open it
 elsewhere. Projects from Thinker CAD (`.tcad.json`) open too.
 
 ## Controls

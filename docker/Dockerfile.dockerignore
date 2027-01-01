@@ -6,4 +6,5 @@
 !vite.config.ts
 !src
 !public
+!docker/serve.mjs
 !docker/server.mjs
