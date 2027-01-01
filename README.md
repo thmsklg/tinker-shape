@@ -39,7 +39,9 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 ## What it does today
 
 - **Exact geometry.** Curves are real curves, not strips of triangles, thanks to the OpenCascade kernel.
-- **Shapes:** box, cylinder, sphere, cone, ring and text, solid or as a hole. Advanced keeps them in one menu at the end of the toolbar.
+- **Shapes:** box, cylinder, sphere, hemisphere, cone, pyramid, triangle, polygon, star, ring, torus and text, solid or as a hole.
+- **Threads, nuts and gears** that fit together: metric sizes from M3 to M20 or your own, and gears with straight or slanted teeth.
+  Advanced keeps all ready-made shapes in one menu at the end of the toolbar.
 - **Combine:** group, subtract, intersect, and ungroup again whenever you like.
 - **Sketches** in Advanced: lines, rectangles, circles and arcs, held together by constraints and dimensions. Trim, extend, offset, round
   a corner, or use the edges of a part. A sketch on a face stays on it, however the part changes.
