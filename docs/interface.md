@@ -30,6 +30,8 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Feature dialog | `components/FeatureDialog.tsx` | Advanced only. Floats at the view's top left, one feature at a time. Changes apply straight away; the tick closes it. |
 | Shortcuts | `app/shortcuts.ts` | One table holds every key; tooltips and the list (**?**, or in the settings) are made from it. Keys follow what is common in CAD. |
 | Left panel | `components/StatusBar.tsx` | The button at the left of the status bar, or Ctrl+B, puts it away. The choice is kept. |
+| Login | `components/LoginScreen.tsx` | Only on a server with a password. A screen of its own over everything, with the kit's card, field and button. If a login runs out, the open design stays as it is behind it. |
+| User menu | `components/UserMenu.tsx` | At the end of the top bar, only on a server with a password. Holds Log out. |
 | View cube | `editor/ViewCube.ts` | Turns with the camera. A click on a side looks from there. |
 | Shape colours | `components/Inspector.tsx` | Colours of the user's own shapes, so not tokens. |
 

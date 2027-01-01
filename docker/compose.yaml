@@ -5,8 +5,10 @@ services:
       dockerfile: docker/Dockerfile
     image: tinker-shape
     ports:
-      # Only reachable from this computer. There is no login, so think twice before changing this.
-      - '127.0.0.1:8080:8080'
+      # Only reachable from this computer, unless docker/.env sets ADDRESS. Set a PASSWORD there too then.
+      - '${ADDRESS:-127.0.0.1}:8080:8080'
+    environment:
+      PASSWORD: ${PASSWORD:-}
     volumes:
       - data:/data
     restart: unless-stopped

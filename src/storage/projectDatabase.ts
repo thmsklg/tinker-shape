@@ -1,5 +1,6 @@
 import type { Project } from '../document/types';
 import * as browserStore from './browserStore';
+import { askHealth, waitForLogin } from './login';
 import * as serverStore from './serverStore';
 
 /**
@@ -18,12 +19,9 @@ let store: Promise<Store> | undefined;
 let server = false;
 
 async function detect(): Promise<Store> {
-  const response = await fetch('/api/health');
-  // A failing server must not be mistaken for none, or work would be saved in the wrong place.
-  if (response.status >= 500) throw new Error(`the server answered ${response.status}`);
-  // Other servers answer with an error page or with index.html.
-  const health = await response.json().catch(() => undefined);
+  const health = await askHealth();
   server = health?.app === 'tinker-shape';
+  if (server && health?.login === 'needed') await waitForLogin();
   return server ? serverStore : browserStore;
 }
 

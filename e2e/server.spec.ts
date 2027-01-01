@@ -10,6 +10,9 @@ test('the server keeps designs and settings in files', async ({ page, browser, b
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/');
   await page.getByRole('button', NEW).click();
+  // Without a password, as in the Windows app, nothing of the login is there.
+  await expect(page.getByTestId('object-count')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Logged in' })).toHaveCount(0);
   await page.locator('.ts-shapes').getByRole('button', { name: 'Box' }).click();
   await page.getByLabel('Design name').fill('On disk');
   await page.getByLabel('Snap grid').click();

@@ -78,7 +78,7 @@ jobs:
       - name: Pack the app, its server and the licences
         run: |
           mkdir -p pack/TinkerShape/licences
-          cp -r dist docker/serve.mjs docker/server.mjs release/. LICENSE pack/TinkerShape/
+          cp -r dist docker/serve.mjs docker/server.mjs docker/login.mjs release/. LICENSE pack/TinkerShape/
           for name in $(node -p "Object.keys(require('./package.json').dependencies).join(' ')"); do
             mkdir -p "pack/TinkerShape/licences/$name"
             find "node_modules/$name" -maxdepth 1 -iname 'licen[sc]e*' -type f \

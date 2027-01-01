@@ -10,6 +10,7 @@ import { deleteProject, listProjects, saveProject } from '../storage/projectData
 import { flush } from '../storage/session';
 import { showSettings } from './Settings';
 import { OpenButton } from './Toolbar';
+import { UserMenu } from './UserMenu';
 
 function Preview({ project }: { project: Project }) {
   const [image, setImage] = useState<string>();
@@ -110,6 +111,7 @@ export function LandingPage() {
           </button>
           <OpenButton label="Open a design file" accept={['.json']} />
           <IconButton icon="cog" label="Settings" onClick={() => void showSettings()} />
+          <UserMenu />
         </div>
       </header>
       <main className="ui-content">

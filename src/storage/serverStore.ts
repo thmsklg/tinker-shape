@@ -1,5 +1,6 @@
 import { deserialize, serialize } from '../document/serializer';
 import type { Project } from '../document/types';
+import { waitForLogin } from './login';
 
 /** Storage in files on the server that delivers the app (the Docker image). */
 
@@ -13,6 +14,11 @@ async function request(path: string, method = 'GET', body?: string): Promise<Res
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     keepalive: body !== undefined && new Blob([body]).size < KEEPALIVE_LIMIT,
   });
+  if (response.status === 401) {
+    // The login has run out. What was asked for waits and is then done, so a change is not lost.
+    await waitForLogin();
+    return request(path, method, body);
+  }
   if (!response.ok && response.status !== 404) {
     throw new Error(`the server answered ${response.status}`);
   }
