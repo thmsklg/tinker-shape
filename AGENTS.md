@@ -1,7 +1,7 @@
 # TinkerShape: instructions for agents
 
-A CAD app that runs on the user's own computer: Tinkercad's directness (drag shapes, solid and hole, group) on top of
-Onshape's foundations (exact geometry, a design that stays changeable). When the two pull apart, keep the direct way in
+A CAD app that runs on the user's own computer: direct modelling (drag shapes, solid and hole, group) on top of
+engineering foundations (exact geometry, a design that stays changeable). When the two pull apart, keep the direct way in
 front and the precise way one click behind it.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first: branches, commits, pull requests and releases.
@@ -14,6 +14,8 @@ The maintainer's own agents also follow `docs/github.md` in app-kit, which holds
 - A pull request that changes how something looks has screenshots in its description, beside the point each one shows. Take them from
   the running app with an example design, look at them yourself first, and upload them with `gh pr create --attach`.
 - Say what you did not check.
+- Do not name other CAD products in the app, the code, commits, pull requests or release notes: say what TinkerShape does instead. The
+  only place for them is the note in the README that it is independent of them.
 
 ## If you change this, also do that
 
@@ -66,12 +68,12 @@ document  →  recipe  →  worker: Evaluator  →  triangles, normals, edges  �
 
 The switch in the toolbar (`advanced` in `state/lookStore.ts`) decides how much is shown, never what a design can hold.
 
-- **Basic** is the default and follows Tinkercad: shapes, holes, groups, moving, aligning, one rounding for all edges. Nothing about
+- **Basic** is the default and stays simple: shapes, holes, groups, moving, aligning, one rounding for all edges. Nothing about
   features or sketches ever shows up here.
-- **Advanced** follows Onshape, in layout and in features: planes and features in the order they were made on the left with the
+- **Advanced** is laid out like professional parametric CAD: planes and features in the order they were made on the left with the
   parts below, tools in a row across the top, a dialog for the open feature over the view, the view cube at the top right. New CAD
-  tools go here and work the way Onshape's do. The look stays app-kit's: its short names are Onshape's
-  (Default geometry, Front, Sketch 1, Fillet), but never copy its icons, colours, longer texts or its own name.
+  tools go here. Use the short names and keys that are common in CAD (Front, Sketch 1, Fillet), and app-kit for the look. Never
+  copy another product's icons, colours or texts.
 
 A design made in Advanced must open, look and move the same in Basic, so never fork the document, the engine or the file format by
 mode.

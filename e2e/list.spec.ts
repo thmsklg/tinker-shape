@@ -76,7 +76,7 @@ test('hide a part without changing the design', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Show Front' })).toHaveCount(0);
 });
 
-test('the keys Onshape has: turn, look straight, hide sketches, isolate and Enter', async ({ page }) => {
+test('keys for the view: turn, look straight, hide sketches, isolate and Enter', async ({ page }) => {
   const side = () => page.locator('.ts-cube').getAttribute('style');
   await addShape(page, 'Box');
   await addShape(page, 'Cone');
