@@ -1,3 +1,4 @@
+import { DEFAULT_CLEARANCE, nutSize } from './threads';
 import type {
   Body, Box, DraftFeature, EdgeFeature, EdgeRef, EdgeStyle, Extrusion, FaceRef, Made, PrimitiveKind, ShellFeature,
   SketchFeature, SketchPlane, TransformFeature, Vec3,
@@ -17,6 +18,17 @@ export const PRIMITIVES: Record<PrimitiveKind, { label: string; color: string; s
   ring: { label: 'Ring', color: '#d6409f', size: [20, 20, 5] },
   // Width is replaced by the measured width of the text.
   text: { label: 'Text', color: '#30a46c', size: [40, 10, 4] },
+  torus: { label: 'Torus', color: '#0fa3a3', size: [20, 20, 5] },
+  pyramid: { label: 'Pyramid', color: '#e8b10c', size: [20, 20, 20] },
+  triangle: { label: 'Triangle', color: '#5b6ee1', size: [20, 17.32, 10] },
+  hemisphere: { label: 'Hemisphere', color: '#a0622d', size: [20, 20, 10] },
+  polygon: { label: 'Polygon', color: '#7cb518', size: [20, 17.32, 10] },
+  star: { label: 'Star', color: '#f76808', size: [20, 20, 5] },
+  // M10, with its usual nut.
+  thread: { label: 'Thread', color: '#78879b', size: [10, 10, 20] },
+  nut: { label: 'Nut', color: '#b08d57', size: nutSize('hexagon', 16, 8.4) },
+  // 18 teeth of module 2.
+  gear: { label: 'Gear', color: '#c28f2c', size: [40, 40, 8] },
 };
 
 export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]): Body {
@@ -30,7 +42,22 @@ export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]
     rotation: [0, 0, 0] as Vec3,
     size: [...size] as Vec3,
   };
+  const thread = { pitch: 1.5, clearance: DEFAULT_CLEARANCE, chamfer: true };
   switch (kind) {
+    case 'torus':
+      return { ...base, kind, thickness: 5 };
+    case 'pyramid':
+      return { ...base, kind, sides: 4 };
+    case 'polygon':
+      return { ...base, kind, sides: 6 };
+    case 'star':
+      return { ...base, kind, points: 5, innerRatio: 0.45 };
+    case 'thread':
+      return { ...base, kind, ...thread };
+    case 'nut':
+      return { ...base, kind, ...thread, diameter: 10, outline: 'hexagon' };
+    case 'gear':
+      return { ...base, kind, teeth: 18, bore: 8, pressureAngle: 20, helix: 0, backlash: 0.15 };
     case 'cone':
       return { ...base, kind, topRatio: 0 };
     case 'ring':

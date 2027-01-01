@@ -259,6 +259,8 @@ export function recipeKey({ body, changes, inputs, ...made }: Recipe): string {
   const { of, center, repeat, ...lasting } = shape as Partial<Group>;
   return JSON.stringify([
     lasting,
+    // A thread is cut wider than it is as a rod.
+    body.kind === 'thread' && body.hole,
     changes.map(({ name, formulas: _, ...change }) => change),
     inputs.map((i) => [recipeKey(i), i.body.position, i.body.rotation, i.body.hole]),
     made,

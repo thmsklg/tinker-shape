@@ -100,7 +100,7 @@ export class SceneController implements ViewControls {
   private pivot = new THREE.Object3D();
   private raycaster = new THREE.Raycaster();
 
-  private bodies = new BodyViews(() => this.sync());
+  private bodies = new BodyViews(() => this.sync(), (isBusy) => this.host.setAttribute('aria-busy', `${isBusy}`));
   private workplane = new Workplane();
   private planes = new DefaultPlanes();
   private edges: EdgePicker;

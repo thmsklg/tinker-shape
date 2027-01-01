@@ -5,9 +5,10 @@ import { emptyDoc, type Doc, type MeshAsset } from './types';
 const FORMAT = 'tinker-shape';
 /**
  * 2 added transforms, 3 sketches and extrusions, 4 everything else made from sketches, shells,
- * drafts, patterns and variables. Older files need no change: what they lack is measured when needed.
+ * drafts, patterns and variables, 5 more ready-made shapes, such as threads and gears. Older files
+ * need no change: what they lack is measured when needed.
  */
-const VERSION = 4;
+const VERSION = 5;
 
 /** Drops mesh data that no feature refers to any more. */
 export function pruneAssets({ features, assets, ...others }: Doc): Doc {

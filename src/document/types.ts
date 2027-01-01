@@ -1,7 +1,9 @@
 export type Vec2 = [number, number];
 export type Vec3 = [number, number, number];
 
-export type PrimitiveKind = 'box' | 'cylinder' | 'sphere' | 'cone' | 'ring' | 'text';
+export type PrimitiveKind =
+  | 'box' | 'cylinder' | 'sphere' | 'cone' | 'ring' | 'text' | 'torus' | 'pyramid' | 'triangle' | 'hemisphere'
+  | 'polygon' | 'star' | 'thread' | 'nut' | 'gear';
 
 export type GroupOp = 'group' | 'union' | 'subtract' | 'intersect' | 'pattern';
 
@@ -21,6 +23,17 @@ export interface Variable {
   /** Only decides the unit that is shown; a length if there is none. */
   type?: VariableType;
   description?: string;
+}
+
+/** What a screw thread and the hole it turns in have in common. */
+interface Threaded {
+  /** From one turn to the next (mm). */
+  pitch: number;
+  /** Left free around a screw, by making the hole it turns in wider (mm). */
+  clearance: number;
+  leftHand?: boolean;
+  /** Ends of a screw that narrow, or a hole that opens up, so that it is easy to start. */
+  chamfer: boolean;
 }
 
 interface BodyBase {
@@ -50,6 +63,27 @@ export type Body = BodyBase &
     /** A short tube. Its outer radius is half the width; the wall keeps its thickness in mm. */
     | { kind: 'ring'; sides?: number; thickness: number }
     | { kind: 'text'; text: string }
+    /** A tube bent into a circle. `thickness` is how wide the tube is; it is as high as the body. */
+    | { kind: 'torus'; thickness: number }
+    | { kind: 'pyramid'; sides: number }
+    /** A prism on a triangle, the tip at the back. */
+    | { kind: 'triangle' }
+    | { kind: 'hemisphere' }
+    | { kind: 'polygon'; sides: number }
+    /** `innerRatio` is how far out the inner corners are, compared to the tips. */
+    | { kind: 'star'; points: number; innerRatio: number }
+    /** A threaded rod, as wide as its thread. As a hole it cuts one that a rod of this size turns in. */
+    | ({ kind: 'thread' } & Threaded)
+    /** Its size is that of the outside; `diameter` is that of the rod that turns in it. */
+    | ({ kind: 'nut'; diameter: number; outline: 'hexagon' | 'round' } & Threaded)
+    /** As wide as its teeth reach. Angles in degrees, lengths in mm. */
+    | {
+        kind: 'gear'; teeth: number; bore: number; pressureAngle: number;
+        /** How far the teeth slant. */
+        helix: number;
+        /** Taken off the thickness of each tooth, so that two gears turn freely. */
+        backlash: number;
+      }
     | { kind: 'mesh'; assetId: string }
     /**
      * A sketch given a depth. It follows its sketch, so the document only holds what was done to it
