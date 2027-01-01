@@ -1,14 +1,16 @@
 import { useId } from 'react';
 import { align, setText, updateBody, updateSelection } from '../app/actions';
 import { PRIMITIVES } from '../document/factory';
+import { canRoundEdges } from '../document/edges';
 import { findBody, parentOf } from '../document/features';
 import type { AlignMode } from '../document/operations';
 import type { Body, Vec3 } from '../document/types';
-import { Field, NumberField, Section, Segmented, Slider, Title } from '../kit/react/kit';
+import { Field, NumberField, Section, Segmented, Title } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
 import { EdgeSettings } from './EdgeSettings';
 import { FormulaField } from './FormulaField';
+import { GearOptions, SliderRow, ThreadOptions } from './PartOptions';
 
 /** Colours to give shapes, not colours of the interface. */
 const SHAPE_COLOURS = ['#e5484d', '#f28c28', '#f5d90a', '#30a46c', '#2e8fe0', '#8e5bd9', '#9aa4b2', '#2b2f36'];
@@ -23,6 +25,7 @@ const SMALLEST_SIZE = 0.01;
 /** Flat sides a round shape gets when it stops being round, and the most that can be chosen. */
 const FIRST_SIDES = 6;
 const MOST_SIDES = 64;
+const MOST_POINTS = 24;
 /** The largest ring the radius slider reaches; a larger one can be typed as its width (mm). */
 const MOST_RADIUS = 100;
 
@@ -76,10 +79,7 @@ function RoundSwitch({ sides, onChange }: { sides?: number; onChange(sides?: num
         />
       </div>
       {sides !== undefined && (
-        <div className="ts-slider">
-          <span>Sides</span>
-          <Slider label="Sides" min={3} max={MOST_SIDES} value={sides} onChange={onChange} />
-        </div>
+        <SliderRow label="Sides" min={3} max={MOST_SIDES} value={sides} onChange={onChange} />
       )}
     </>
   );
@@ -99,22 +99,27 @@ function ShapeOptions({ body }: { body: Body }) {
       )}
       {body.kind === 'ring' && (
         <>
-          <div className="ts-slider">
-            <span>Radius</span>
-            <Slider label="Radius" min={1} max={Math.max(MOST_RADIUS, body.size[0] / 2)} step={0.5} value={body.size[0] / 2} onChange={(r) => set({ size: [2 * r, 2 * r, body.size[2]] })} />
-          </div>
-          <div className="ts-slider">
-            <span>Wall</span>
-            <Slider label="Wall" min={0.1} max={Math.max(wallMax, 0.1)} step={0.1} value={body.thickness} onChange={(thickness) => set({ thickness })} />
-          </div>
+          <SliderRow label="Radius" min={1} max={Math.max(MOST_RADIUS, body.size[0] / 2)} step={0.5} value={body.size[0] / 2} onChange={(r) => set({ size: [2 * r, 2 * r, body.size[2]] })} />
+          <SliderRow label="Wall" min={0.1} max={Math.max(wallMax, 0.1)} step={0.1} value={body.thickness} onChange={(thickness) => set({ thickness })} />
         </>
       )}
-      {body.kind === 'cone' && (
-        <div className="ts-slider">
-          <span>Top %</span>
-          <Slider label="Top %" min={0} max={100} value={body.topRatio * 100} onChange={(v) => set({ topRatio: v / 100 })} />
-        </div>
+      {body.kind === 'torus' && (
+        <SliderRow label="Tube" min={0.1} max={Math.max(wallMax, 0.1)} step={0.1} value={body.thickness} onChange={(thickness) => set({ thickness })} />
       )}
+      {body.kind === 'cone' && (
+        <SliderRow label="Top %" min={0} max={100} value={body.topRatio * 100} onChange={(v) => set({ topRatio: v / 100 })} />
+      )}
+      {(body.kind === 'pyramid' || body.kind === 'polygon') && (
+        <SliderRow label="Sides" min={3} max={MOST_SIDES} value={body.sides} onChange={(sides) => set({ sides })} />
+      )}
+      {body.kind === 'star' && (
+        <>
+          <SliderRow label="Points" min={3} max={MOST_POINTS} value={body.points} onChange={(points) => set({ points })} />
+          <SliderRow label="Inner %" min={10} max={95} value={body.innerRatio * 100} onChange={(v) => set({ innerRatio: v / 100 })} />
+        </>
+      )}
+      {(body.kind === 'thread' || body.kind === 'nut') && <ThreadOptions body={body} />}
+      {body.kind === 'gear' && <GearOptions body={body} />}
       {(body.kind === 'cylinder' || body.kind === 'cone' || body.kind === 'ring') && (
         <RoundSwitch sides={body.sides} onChange={(sides) => set({ sides })} />
       )}
@@ -214,7 +219,7 @@ export function Inspector() {
               <VectorFields body={body} field="size" labels={SIZE_LABELS} min={SMALLEST_SIZE} />
               <ShapeOptions body={body} />
             </Section>
-            {body.kind !== 'sphere' && (
+            {canRoundEdges(body) && (
               <Section title="Edges (mm)">
                 <EdgeSettings doc={doc} body={body} />
               </Section>

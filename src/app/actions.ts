@@ -9,7 +9,7 @@ import {
   alignOffsets, canStandAt, cloneFeatures, mapBodies, mirrorBody, placeByTransform, removeBodies, ungroup, withGroup,
   type AlignMode,
 } from '../document/operations';
-import { bodyMatrix, boundsOf, clean, toRotation } from '../document/transform';
+import { bodyMatrix, boundsOf, clean, toQuaternion, toRotation } from '../document/transform';
 import type {
   Body, ChangeFeature, Doc, EdgeFeature, EdgeRef, EdgeStyle, FaceRef, Feature, GroupOp, PrimitiveKind, TransformFeature, Vec3,
 } from '../document/types';
@@ -103,6 +103,15 @@ export function addShape(kind: PrimitiveKind, at?: { point: Vector3; normal: Vec
 
 export const updateBody = (id: string, patch: Partial<Body>, coalesceKey?: string) =>
   change(mapBodies([id], (b) => ({ ...b, ...patch }) as Body), coalesceKey);
+
+/** Changes the size of a body without moving the side it stands on. */
+export function standWithSize(id: string, size: Vec3, patch: Partial<Body> = {}): void {
+  const body = findBody(doc(), id);
+  if (!body) return;
+  const up = new Vector3(0, 0, (size[2] - body.size[2]) / 2).applyQuaternion(toQuaternion(body.rotation));
+  const position = up.toArray().map((v, i) => clean(body.position[i] + v)) as Vec3;
+  void updateBody(id, { ...patch, size, position } as Partial<Body>);
+}
 
 export function updateSelection(patch: { color?: string; hole?: boolean }, coalesceKey?: string) {
   const { selection } = editor();

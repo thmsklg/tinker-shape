@@ -414,6 +414,36 @@ test('rings and edges are set with sliders or typed numbers', async ({ page }) =
   await expect(page.getByRole('status')).toHaveText('');
 });
 
+test('threads, nuts and gears keep their sizes together', async ({ page }) => {
+  const choose = async (label: string, option: string | RegExp) => {
+    await inspector(page).getByLabel(label, { exact: true }).click();
+    await page.getByRole('option', { name: option }).click();
+  };
+  const type = async (name: string, value: string) => {
+    await field(page, name).fill(value);
+    await field(page, name).press('Enter');
+  };
+  await shape(page, 'Nut').click();
+  await choose('Thread size', /^M6 /);
+  await expect(field(page, 'Diameter')).toHaveValue('6');
+  await expect(field(page, 'Height')).toHaveValue('5.2');
+  // It still stands on the ground.
+  await expect(field(page, 'Z')).toHaveValue('2.6');
+
+  await shape(page, 'Thread').click();
+  await choose('Thread size', /^M6 /);
+  await expect(field(page, 'Width')).toHaveValue('6');
+  await type('Height', '400');
+  await type('Pitch', '0.5');
+  await expect(inspector(page).getByText('100 turns')).toBeVisible();
+
+  await shape(page, 'Gear').click();
+  await expect(field(page, 'Module')).toHaveValue('2');
+  await type('Teeth', '30');
+  await expect(field(page, 'Width')).toHaveValue('64');
+  await expect(field(page, 'Module')).toHaveValue('2');
+});
+
 test('picked edges stay rounded when a part of the group changes', async ({ page }) => {
   await advanced(page);
   await addShape(page, 'Box');

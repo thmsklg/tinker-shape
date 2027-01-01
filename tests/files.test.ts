@@ -69,6 +69,32 @@ describe('project files', () => {
     expect(doc.features[0]).not.toHaveProperty('sides');
   });
 
+  it('opens the threads and other shapes of Thinker CAD', () => {
+    const node = (kind: string, extra: object) => ({ ...createPrimitive('box'), kind, ...extra });
+    const thread = { pitch: 1.5, clearance: 0.15, leftHand: true, chamfer: true, sides: 48 };
+    const nodes = [
+      node('wedge', {}), node('pyramid', { sides: 64 }), node('torus', { sides: 64, thickness: 4 }),
+      node('maleThread', { ...thread, size: [10, 10, 20] }),
+      node('maleThread', { ...thread, size: [10, 10, 20], hole: true }),
+      node('femaleThread', { ...thread, diameter: 10, outline: 'hex' }),
+    ];
+    const { doc } = deserialize(JSON.stringify({ format: 'thinker-cad', version: 1, name: 'Old', nodes, assets: {} }));
+    expect(doc.features).toMatchObject([
+      { kind: 'hemisphere' }, { kind: 'pyramid', sides: 64 }, { kind: 'torus', thickness: 4 },
+      // As wide as it was there, where the gap is taken off the rod.
+      { kind: 'thread', size: [9.7, 9.7, 20], pitch: 1.5, leftHand: true },
+      { kind: 'thread', size: [10, 10, 20], hole: true, clearance: 0.15 },
+      { kind: 'nut', diameter: 10, outline: 'hexagon' },
+    ]);
+    expect(doc.features[3]).not.toHaveProperty('sides');
+  });
+
+  it('still opens designs from before there were threads', () => {
+    const body = createPrimitive('box');
+    const old = JSON.stringify({ format: 'tinker-shape', version: 4, name: 'Old', features: [body], assets: {} });
+    expect(deserialize(old).doc.features).toEqual([body]);
+  });
+
   it('rejects other JSON', () => {
     expect(() => deserialize('{"hello":1}')).toThrow(/Not a TinkerShape/);
   });

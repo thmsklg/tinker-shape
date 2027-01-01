@@ -4,6 +4,7 @@ import type { Font } from 'opentype.js';
 import { Matrix4 } from 'three';
 import { maxEdgeAmount } from '../document/edges';
 import { recipeKey, type Recipe } from '../document/features';
+import { threadProblem } from '../document/threads';
 import type { EdgeShape } from '../document/usedEdges';
 import type { FlatFace } from '../document/settle';
 import { bodyMatrix } from '../document/transform';
@@ -303,7 +304,11 @@ export class Evaluator {
       return { solid: this.scoped(() => centred(occt, recipe, solid as ExactSolid)), problems };
     }
     if (body.kind !== 'group') {
-      return { solid: this.scoped(() => primitive(occt, font, body)), problems: [] };
+      const problem = body.kind === 'thread' || body.kind === 'nut' ? threadProblem(body) : undefined;
+      return {
+        solid: this.scoped(() => primitive(occt, font, body)),
+        problems: problem ? [{ featureId: body.id, message: problem }] : [],
+      };
     }
     const { solid, problems } = this.combined(recipe, assets);
     const factor = body.size.map((s, i) => s / body.naturalSize[i]) as Vec3;

@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createPrimitive } from '../src/document/factory';
+import { createPrimitive, PRIMITIVES } from '../src/document/factory';
 import { recipeFor, visibleBodies } from '../src/document/features';
 import { mirrorBody, refitGroup, ungroup, withGroup } from '../src/document/operations';
 import { deserialize } from '../src/document/serializer';
 import { bodyMatrix } from '../src/document/transform';
-import type { Body, Vec3 } from '../src/document/types';
+import type { Body, PrimitiveKind, Vec3 } from '../src/document/types';
 import { Evaluator, type BodyMesh } from '../src/geometry/evaluate';
 import { textAspect } from '../src/geometry/exact/text';
 import { box, Design } from './design';
@@ -33,7 +33,8 @@ function meshVolume({ positions, indices }: BodyMesh): number {
 }
 
 describe('primitives', () => {
-  it.each(['box', 'sphere', 'cylinder', 'cone', 'text', 'ring'] as const)(
+  // The size of a gear is that of the circle around its teeth, which not all sides have a tooth to reach.
+  it.each((Object.keys(PRIMITIVES) as PrimitiveKind[]).filter((kind) => kind !== 'gear'))(
     '%s fills its stated size with a closed solid',
     (kind) => {
       const body = { ...createPrimitive(kind), size: SIZE };

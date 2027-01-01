@@ -35,7 +35,11 @@ export class BodyViews {
   private boxes = new WeakMap<THREE.BufferGeometry, { at: string; box: THREE.Box3 }>();
 
   /** `onChange` is called when a shape arrives. */
-  constructor(private onChange: () => void) {}
+  constructor(
+    private onChange: () => void,
+    /** Whether shapes are on their way from the geometry worker. */
+    private onBusy: (isBusy: boolean) => void,
+  ) {}
 
   get = (id: string): BodyView | undefined => this.views.get(id);
 
@@ -73,6 +77,7 @@ export class BodyViews {
     const key = view.wanted;
     if (this.loading.get(view.id) === key) return;
     this.loading.set(view.id, key);
+    this.onBusy(true);
     const editor = useEditor.getState();
     const notice = setTimeout(() => editor.notify(SLOW_MESSAGE), SLOW_MS);
     const isCurrent = () => view.wanted === key && this.views.get(view.id) === view;
@@ -91,6 +96,7 @@ export class BodyViews {
         clearTimeout(notice);
         if (useEditor.getState().message === SLOW_MESSAGE) editor.notify('');
         if (this.loading.get(view.id) === key) this.loading.delete(view.id);
+        this.onBusy(this.loading.size > 0);
       });
   }
 

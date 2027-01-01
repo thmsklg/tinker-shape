@@ -39,6 +39,8 @@ async function clickMiddle(page: Page, [x, y] = [0, 0]) {
 async function addBox(page: Page) {
   await addShape(page, 'Box');
   await expect(field(page, 'Width')).toHaveValue('20');
+  // Until it is drawn, a click would go through to the planes behind it.
+  await expect(page.getByTestId('viewport')).toHaveAttribute('aria-busy', 'false');
 }
 
 test('turn a sketch around a line', async ({ page }) => {
