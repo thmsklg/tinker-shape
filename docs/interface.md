@@ -27,7 +27,7 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Open sketch | `editor/SketchPad.ts` | Advanced only. Lines and points in the text colour, above the parts; what is picked or under the pointer is in the accent, construction lines are dashed. Its tools take the place of the modelling tools. |
 | Dimensions in a sketch | `editor/SketchPad.ts` | The same labels as the sizes on a shape. A click turns one into a field. |
 | Feature dialog | `components/FeatureDialog.tsx` | Advanced only. Floats at the view's top left, one feature at a time. Changes apply straight away; the tick closes it. |
-| Shortcuts | `app/shortcuts.ts` | One table holds every key; tooltips and the list (**?**, or in the settings) are made from it. Keys are Onshape's where it has the same tool. |
+| Shortcuts | `app/shortcuts.ts` | One table holds every key; tooltips and the list (**?**, or in the settings) are made from it. Keys follow what is common in CAD. |
 | Left panel | `components/StatusBar.tsx` | The button at the left of the status bar, or Ctrl+B, puts it away. The choice is kept. |
 | View cube | `editor/ViewCube.ts` | Turns with the camera. A click on a side looks from there. |
 | Shape colours | `components/Inspector.tsx` | Colours of the user's own shapes, so not tokens. |

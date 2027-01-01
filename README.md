@@ -4,7 +4,7 @@
 
 # TinkerShape
 
-**As easy as Tinkercad, as exact as Onshape, and all on your own computer.**
+**As easy as building blocks, as exact as engineering CAD, and all on your own computer.**
 
 [![CI](https://github.com/thmsklg/tinker-shape/actions/workflows/ci.yml/badge.svg)](https://github.com/thmsklg/tinker-shape/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-6db25a)](LICENSE)
@@ -115,7 +115,7 @@ elsewhere. Projects from Thinker CAD (`.tcad.json`) open too.
 
 ## Controls
 
-Press **?** in the app for the whole list. The keys are Onshape's wherever it has the same tool.
+Press **?** in the app for the whole list.
 
 | Input | Action |
 | --- | --- |
@@ -160,4 +160,4 @@ LGPL-2.1 with an exception), FreeCAD's PlaneGCS through [planegcs](https://www.n
 [Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org) and
 [React](https://react.dev).
 
-TinkerShape is not connected to Autodesk (Tinkercad) or PTC (Onshape); their names only say what it is inspired by.
+TinkerShape is an independent project. It is not connected to or endorsed by Autodesk, the maker of Tinkercad, or PTC, the maker of Onshape.

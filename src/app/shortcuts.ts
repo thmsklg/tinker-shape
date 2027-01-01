@@ -31,7 +31,7 @@ const ARROWS: Record<string, Direction> = {
   ArrowUp: [0, 1],
   ArrowDown: [0, -1],
 };
-/** Degrees the arrow keys turn the view by, as in Onshape. */
+/** Degrees the arrow keys turn the view by. */
 const TURN = { normal: 15, fine: 5, far: 90 };
 const FAR = 10;
 const ZOOM = 1.25;
@@ -41,7 +41,7 @@ const PAN = 0.1;
 const editor = () => useEditor.getState();
 const view = () => editor().view;
 
-/** Whether the arrow keys move something. In Advanced they turn the view as in Onshape, unless a transform is open. */
+/** Whether the arrow keys move something. In Advanced they turn the view, unless a transform is open. */
 const isMoving = () => (useLook.getState().advanced ? !!actions.openTransform() : editor().selection.length > 0);
 
 const nudgeOrTurn = (times: number, degrees: number) => ([x, y]: Direction) => {
@@ -77,8 +77,8 @@ const rule = (key: string, label: string, kind: Constraint): Shortcut => ({
 });
 
 /**
- * Every shortcut, in the order of the list that shows them. The keys are Onshape's wherever it has
- * the same tool. Those of the Sketch group only count while a sketch is open, as there.
+ * Every shortcut, in the order of the list that shows them. Those of the Sketch group only count
+ * while a sketch is open.
  */
 export const SHORTCUTS = {
   Edit: {

@@ -10,7 +10,7 @@ export interface Look {
   /** Size of the whole app in percent. */
   scale: number;
   /**
-   * Basic hides everything Tinkercad would not have. Both work on the same design, so switching
+   * Basic hides everything that needs knowledge of CAD. Both work on the same design, so switching
    * never converts or loses anything.
    */
   advanced: boolean;
