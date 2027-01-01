@@ -558,6 +558,21 @@ button.ts-preview {
   flex-direction: column;
   align-items: center;
 }
+/* The view menu is as quiet as the buttons beside it, with a small arrow that tells it opens a list */
+.ts-views .ts-tools button[aria-haspopup='menu'] {
+  gap: 1px;
+  min-width: 0;
+  padding: 0 3px 0 6px;
+}
+.ts-views .ts-tools button[aria-haspopup='menu']:not(:hover, [aria-expanded='true']) {
+  color: var(--icon);
+  border-color: transparent;
+  background: none;
+}
+.ts-views .ts-tools button[aria-haspopup='menu'] .ui-icon:last-child svg {
+  width: 9px;
+  height: 9px;
+}
 .ts-cube-place {
   width: 100px; /* the cube's widest diagonal */
   height: 100px;

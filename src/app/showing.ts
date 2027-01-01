@@ -1,7 +1,7 @@
 import { madeFrom, visibleBodies } from '../document/features';
 import { useDocument } from '../state/documentStore';
 import { GROUND, isShown, ORIGIN, PLANES, useEditor, type Workplane } from '../state/editorStore';
-import { useLook } from '../state/lookStore';
+import { useLook, type Shading } from '../state/lookStore';
 
 const editor = () => useEditor.getState();
 const GEOMETRY = [ORIGIN, ...PLANES.map((p) => p.name)];
@@ -15,6 +15,11 @@ export function show(ids: string[], isOn: boolean): void {
 
 /** Whether this part is hidden. Basic has no list to bring one back with, so there every part is shown. */
 export const isPartHidden = (id: string) => useLook.getState().advanced && !isShown(editor(), id);
+
+export const switchPerspective = () => useLook.setState((s) => ({ perspective: !s.perspective }));
+export const chooseShading = (shading: Shading) => useLook.setState({ shading });
+/** X-ray, or back to the style that the app starts with. */
+export const switchXray = () => chooseShading(useLook.getState().shading === 'xray' ? 'edges' : 'xray');
 
 const doc = () => useDocument.getState().doc;
 const partIds = () => visibleBodies(doc()).map((b) => b.id);

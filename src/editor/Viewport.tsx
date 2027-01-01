@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { withKeys } from '../app/shortcuts';
+import { ViewMenu } from '../components/ViewMenu';
 import { IconButton } from '../kit/react/kit';
 import { useEditor } from '../state/editorStore';
 import { SceneController } from './SceneController';
@@ -28,6 +29,7 @@ export function Viewport({ children }: { children?: ReactNode }) {
         <div className="ts-tools">
           <IconButton icon="home" label="Home" onClick={() => view?.setView('home')} />
           <IconButton icon="full" label={withKeys('Fit', 'fit')} onClick={() => view?.setView('fit')} />
+          <ViewMenu />
         </div>
       </div>
       {children}

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { planeTurn } from '../document/sketch';
 import { PLANES } from '../state/editorStore';
 import { themeColour } from './colours';
+import type { Projection } from './Projection';
 
 /** From the middle of a plane to its edge: at least this much, and always past the parts (mm). */
 const SMALLEST_HALF = 50;
@@ -52,6 +53,7 @@ export interface PlanesLook {
 export class DefaultPlanes {
   readonly object = new THREE.Group();
   private sides = new Map<string, Side>();
+  private originSprite?: THREE.Sprite;
   private half = SMALLEST_HALF;
   private drawn = '';
 
@@ -128,12 +130,14 @@ export class DefaultPlanes {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: textureOf(draw), transparent: true, depthTest: false, sizeAttenuation: false }),
     );
-    sprite.scale.setScalar(ORIGIN_SIZE);
+    this.originSprite = sprite;
     return sprite;
   }
 
-  /** Keeps every name readable, and in the left corner, from both sides of its plane. */
-  turnTo(camera: THREE.Camera): void {
+  /** Keeps the origin its size on screen, and every name readable and in the left corner, from both sides of its plane. */
+  turnTo(projection: Projection): void {
+    const { camera } = projection;
+    this.originSprite?.scale.setScalar(projection.spriteScale(ORIGIN_SIZE));
     for (const { group, name, nameAt } of this.sides.values()) {
       const isBehind = camera.position.clone().applyQuaternion(group.quaternion.clone().invert()).z < 0;
       name.scale.x = isBehind ? -1 : 1;
@@ -171,6 +175,7 @@ export class DefaultPlanes {
       material.dispose();
     });
     this.object.clear();
+    this.originSprite = undefined;
     this.sides.clear();
   }
 

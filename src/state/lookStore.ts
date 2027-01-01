@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import type { StyleChoice, ThemeMode } from '../kit/react/ui';
 import type { Bar, Layout } from './toolbars';
 
+/** How shapes are drawn in the 3D view: filled, see-through, or only their lines. */
+export type Shading = 'edges' | 'plain' | 'xray' | 'lines';
+
 /** How the app looks and how much of it is shown. */
 export interface Look {
   theme: ThemeMode;
@@ -16,6 +19,9 @@ export interface Look {
   advanced: boolean;
   /** Whether Advanced has Basic's grid too, beside its planes. */
   grid: boolean;
+  /** Whether things further away look smaller. Without it, parallel edges stay parallel and sizes can be compared. */
+  perspective: boolean;
+  shading: Shading;
   /** Whether the left panel is shown. */
   sidebar: boolean;
   /** Whether Advanced shows the variable table on the right. */
@@ -31,6 +37,8 @@ export const useLook = create<Look>()(() => ({
   scale: 100,
   advanced: false,
   grid: false,
+  perspective: true,
+  shading: 'edges',
   sidebar: true,
   variables: false,
   toolbars: {},

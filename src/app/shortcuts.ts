@@ -7,7 +7,7 @@ import { useSketch, type SketchTool } from '../state/sketchStore';
 import type { Constraint } from '../sketch/rules';
 import * as actions from './actions';
 import { extrudeSketch, revolveSketch } from './making';
-import { deselect, hideSelection, isolateSelection, showAllParts, togglePlanes, toggleSketches } from './showing';
+import { deselect, hideSelection, isolateSelection, showAllParts, switchPerspective, switchXray, togglePlanes, toggleSketches } from './showing';
 import { constrain, finish, openSketch, removePicked, startSketch, stepBack, toggleConstruction } from './sketching';
 
 /** Which way an arrow key points: right and up. */
@@ -159,6 +159,8 @@ export const SHORTCUTS = {
     top: look(5, 'From the top', 'top'),
     bottom: look(6, 'From the bottom', 'bottom'),
     isometric: look(7, 'Isometric', 'isometric'),
+    perspective: { keys: ['Shift+P'], label: 'With or without perspective', inSketch: true, run: switchPerspective },
+    xray: { keys: ['Shift+X'], label: 'X-ray, or back', inSketch: true, run: switchXray },
     // Handled by the nudge keys above, which turn the view when nothing is selected.
     turn: { keys: ['Arrows'], label: 'Turn, with nothing selected', basic: true, run: () => {} },
     turnFar: { keys: ['Shift+Arrows'], label: 'Turn by 90°, with nothing selected', basic: true, run: () => {} },
