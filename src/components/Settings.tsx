@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client';
 import { showShortcuts } from '../app/shortcuts';
+import { VERSION } from '../app/updates';
 import { Dropdown, Segmented, StylePicker, UI } from '../kit/react/kit';
 import type { ThemeMode } from '../kit/react/ui';
 import { useEditor } from '../state/editorStore';
-import { useLook } from '../state/lookStore';
+import { useLook, type Updates } from '../state/lookStore';
+import { useServer } from '../storage/login';
 
 const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'Windows' },
@@ -11,11 +13,16 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'oled', label: 'Black' },
 ];
-const VERSION: string = import.meta.env.APP_VERSION;
+const UPDATES: { value: Updates; label: string }[] = [
+  { value: 'stable', label: 'Stable' },
+  { value: 'preview', label: 'Preview' },
+  { value: 'off', label: 'Off' },
+];
 const SIZES = UI.SCALES.map((value) => ({ value, label: `${value}%` }));
 
 function SettingsForm() {
-  const { theme, accent, style, scale, grid } = useLook();
+  const { theme, accent, style, scale, grid, updates } = useLook();
+  const { isWindowsApp } = useServer();
   return (
     <>
       <div className="form">
@@ -54,6 +61,16 @@ function SettingsForm() {
             onChange={(e) => useLook.setState({ grid: e.target.checked })}
           />
         </div>
+        {isWindowsApp && (
+          <>
+            <label title="Asks GitHub for new versions when TinkerShape starts. Preview has the newest changes, but they have been tried less.">
+              Tell me about updates
+            </label>
+            <div>
+              <Segmented label="Tell me about updates" options={UPDATES} value={updates} onChange={(v) => useLook.setState({ updates: v })} />
+            </div>
+          </>
+        )}
       </div>
       <StylePicker value={style} skip={['rows']} onChange={(v) => useLook.setState({ style: v })} />
       <span className="hint">{VERSION ? `TinkerShape ${VERSION}` : 'TinkerShape, development build'}</span>

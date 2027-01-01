@@ -35,7 +35,8 @@ export default defineConfig({
     },
     {
       command: `node -e "fs.rmSync('${DATA_DIR}', { recursive: true, force: true })" && npm run build && node docker/server.mjs`,
-      env: { PORT: '4319', DATA_DIR },
+      // A version, so that there can be a newer one.
+      env: { PORT: '4319', DATA_DIR, VERSION: '2027.0101.3' },
       url: 'http://localhost:4319/api/health',
       reuseExistingServer: false,
       timeout: 120_000,

@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 
-/** The login of a server that has a password. Without one, nothing here is ever used. */
+/** What the server says about itself, and its login if it has a password. */
 
 export interface Health {
   app?: string;
   /** Only there if the server has a password. */
   login?: 'needed' | 'done';
+  /** Only there if it is TinkerShape.exe, not a server that somebody else may look after. */
+  windowsApp?: boolean;
 }
 
 /** Asks the server what it is. Other servers answer with an error page or with index.html. */
@@ -15,8 +17,11 @@ export async function askHealth(): Promise<Health | undefined> {
   if (response.status >= 500) throw new Error(`the server answered ${response.status}`);
   const health: Health | undefined = await response.json().catch(() => undefined);
   if (health?.login) useLogin.setState({ hasLogin: true });
+  if (health?.windowsApp) useServer.setState({ isWindowsApp: true });
   return health;
 }
+
+export const useServer = create(() => ({ isWindowsApp: false }));
 
 /** Whether the server has a login at all. */
 export const useLogin = create(() => ({ hasLogin: false }));

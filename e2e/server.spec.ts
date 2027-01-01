@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { HOME, NEW } from './app';
 
 const DATA = 'node_modules/.cache/e2e-data';
@@ -55,4 +55,72 @@ test('the server refuses requests that could do harm', async ({ request }) => {
   expect((await request.get('/api/workspaces/..%2Fsettings')).status()).toBe(404);
   expect((await request.get('/..%2Fpackage.json')).status()).toBe(404);
   expect((await request.get('/%E0%A4%A')).status()).toBe(400);
+});
+
+test.describe('a newer version', () => {
+  const NEWER = '2027.0102.0';
+  const PREVIEW = '2027.0103.0';
+  let asked: string[];
+
+  /** The server as TinkerShape.exe describes itself, and GitHub with two newer versions. */
+  async function start(page: Page, about: object) {
+    asked = [];
+    await page.route('**/api/health', (route) => route.fulfill({ json: { app: 'tinker-shape', ...about } }));
+    // The tests share one server, so the choice made here stays here.
+    let settings = '{}';
+    await page.route('**/api/settings', (route) => {
+      if (route.request().method() === 'PUT') settings = route.request().postData()!;
+      return route.fulfill({ contentType: 'application/json', body: settings });
+    });
+    await page.route('https://api.github.com/**', (route) => {
+      const url = route.request().url();
+      asked.push(url);
+      const stable = { tag_name: `v${NEWER}` };
+      return route.fulfill({ json: url.endsWith('/latest') ? stable : [{ tag_name: `v${PREVIEW}` }, stable] });
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Your designs' })).toBeVisible();
+  }
+  const choose = async (page: Page, name: string) => {
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('radio', { name, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  };
+  const notice = (page: Page) => page.getByText(/^TinkerShape .* is out/);
+
+  test('is shown in the Windows app, until it is skipped', async ({ page }) => {
+    await start(page, { windowsApp: true });
+    await expect(notice(page)).toContainText(NEWER);
+    await page.screenshot({ path: 'test-results/update.png' });
+    const download = page.waitForRequest(`https://github.com/thmsklg/tinker-shape/releases/download/v${NEWER}/TinkerShape.exe`);
+    await page.route('https://github.com/**', (route) => route.abort());
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Download' }).click();
+    await download;
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(notice(page)).toHaveCount(0);
+    await choose(page, 'Preview');
+    await expect(notice(page)).toContainText(PREVIEW);
+  });
+
+  test('is not asked for when the user does not want it', async ({ page }) => {
+    await start(page, { windowsApp: true });
+    await choose(page, 'Off');
+    await expect(notice(page)).toHaveCount(0);
+    asked = [];
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Your designs' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(asked).toEqual([]);
+  });
+
+  test('is never asked for by a server', async ({ page }) => {
+    await start(page, {});
+    await page.waitForLoadState('networkidle');
+    expect(asked).toEqual([]);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await expect(page.getByText('Tell me about updates')).toHaveCount(0);
+  });
 });

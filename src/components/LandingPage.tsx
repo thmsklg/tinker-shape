@@ -10,6 +10,7 @@ import { deleteProject, listProjects, saveProject } from '../storage/projectData
 import { flush } from '../storage/session';
 import { showSettings } from './Settings';
 import { OpenButton } from './Toolbar';
+import { UpdateNotice } from './UpdateNotice';
 import { UserMenu } from './UserMenu';
 
 function Preview({ project }: { project: Project }) {
@@ -116,6 +117,7 @@ export function LandingPage() {
       </header>
       <main className="ui-content">
         <div className="ui-fade ts-page">
+          <UpdateNotice />
           {error && <p role="alert" className="ts-problem">{error}</p>}
           {projects?.length === 0 && <p className="hint">No designs yet. Create one to start modelling.</p>}
           <ul className="ts-cards">

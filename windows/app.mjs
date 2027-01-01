@@ -80,7 +80,7 @@ async function main() {
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(join(DATA_DIR, 'licences.txt'), sea.getAsset('licences.txt', 'utf8'));
   // Any free port, so that nothing else on the computer can be in the way.
-  const server = await serve({ port: 0, host: '127.0.0.1', dataDir: DATA_DIR, readApp });
+  const server = await serve({ port: 0, host: '127.0.0.1', dataDir: DATA_DIR, readApp, about: { windowsApp: true } });
   const address = `http://127.0.0.1:${server.address().port}`;
   await writeFile(ADDRESS, address);
   await openWindow(address);

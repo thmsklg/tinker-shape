@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './kit/react/kit';
 import './app.css';
 import { App } from './app/App';
+import { startUpdates } from './app/updates';
 import { startLook } from './app/look';
 import { showLoginScreen } from './components/LoginScreen';
 import { onLoginNeeded } from './storage/login';
@@ -12,7 +13,7 @@ import { startSettings } from './storage/settings';
 startLook();
 onLoginNeeded(showLoginScreen);
 startAutosave();
-void startSettings();
+void startSettings().then(startUpdates);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
