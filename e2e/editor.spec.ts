@@ -544,6 +544,57 @@ test('Basic shows arrows and rings only when they are switched on', async ({ pag
   await expect(move).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('a ring turns in steps, by single degrees further out, and by a typed angle', async ({ page }) => {
+  const drag = gizmoDrag(page);
+  await shape(page, 'Box').click();
+  await page.keyboard.press('r');
+  await page.getByRole('button', { name: 'Top', exact: true }).click();
+  const angle = page.getByTestId('angle-z');
+  await expect(angle).toHaveText('Z 0°');
+
+  // From the right of the ring a good quarter turn, then on the same way but pulled outwards.
+  await drag([75, 0], [-15, -74]);
+  await expect(field(page, 'Z', 1)).toHaveValue('105');
+  await drag([75, 0], [103, -20]);
+  await expect(field(page, 'Z', 1)).toHaveValue('116');
+  await expect(angle).toHaveText('Z 116°');
+  // A click that wobbles changes nothing.
+  await drag([75, 0], [75, -2]);
+  await expect(field(page, 'Z', 1)).toHaveValue('116');
+
+  await angle.click();
+  await page.getByRole('textbox', { name: 'Angle Z' }).fill('12.5');
+  await page.keyboard.press('Enter');
+  await expect(field(page, 'Z', 1)).toHaveValue('12.5');
+  await page.keyboard.press('Control+z');
+  await expect(field(page, 'Z', 1)).toHaveValue('116');
+});
+
+test('Shift and a drag from empty space selects what the rectangle touches', async ({ page }) => {
+  for (const x of [-60, 0, 60]) {
+    await shape(page, 'Box').click();
+    await setField(page, 'X', x);
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Top', exact: true }).click();
+  await expect(page.getByTestId('viewport')).toBeVisible();
+  const drag = gizmoDrag(page);
+
+  // Without Shift it turns the view and selects nothing.
+  await drag([-60, 120], [-50, 125]);
+  await expect(inspector(page)).not.toContainText('shapes');
+  await page.getByRole('button', { name: 'Top', exact: true }).click();
+
+  await page.keyboard.down('Shift');
+  await drag([-60, 120], [400, 0]);
+  await expect(page.locator('aside').last().getByRole('heading', { name: '2 shapes' })).toBeVisible();
+  await expect(page.locator('.ui-marquee')).toHaveCount(0);
+  // It adds to what is selected.
+  await drag([60, 120], [-400, 0]);
+  await expect(page.locator('aside').last().getByRole('heading', { name: '3 shapes' })).toBeVisible();
+  await page.keyboard.up('Shift');
+});
+
 test('Advanced moves and turns a part with a transform that can be changed later', async ({ page }) => {
   const drag = gizmoDrag(page);
   await shape(page, 'Box').click();

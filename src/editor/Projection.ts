@@ -18,6 +18,12 @@ export class Projection {
     };
   }
 
+  /** The same, or nothing for a point behind the camera, which would end up on the wrong side. */
+  toScreenInFront(point: THREE.Vector3): { x: number; y: number } | undefined {
+    const depth = point.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
+    return depth < -this.camera.near ? this.toScreen(point) : undefined;
+  }
+
   /** How many mm one pixel covers at this point. */
   perPixel(at: THREE.Vector3): number {
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));

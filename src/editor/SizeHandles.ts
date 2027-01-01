@@ -52,8 +52,8 @@ interface Drag {
 
 /** What the handles need from the viewport around them. */
 export interface HandleHost {
-  /** The body whose size is written beside it, and whether it can be dragged right now. */
-  target(): (Target & { resizable: boolean }) | null;
+  /** The body whose size is written beside it and can be dragged. */
+  target(): Target | null;
   ray(event: PointerEvent): THREE.Ray;
   /** Called before and after a drag, so nothing else reacts to the pointer meanwhile. */
   hold(): void;
@@ -125,7 +125,7 @@ export class SizeHandles {
   private start(event: PointerEvent, knob: Knob): void {
     this.values.commit();
     const target = this.host.target();
-    if (event.button !== 0 || !target?.resizable) return;
+    if (event.button !== 0 || !target) return;
     event.preventDefault();
     const point = boxPoint(target, target.body.size, knob.side);
     const axis = UP.clone().applyQuaternion(target.view.mesh.quaternion);
@@ -220,7 +220,7 @@ export class SizeHandles {
   /** Runs every frame, so the handles follow the camera and any drag in progress. */
   place(): void {
     const target = this.host.target();
-    this.placeKnobs(target?.resizable ? target : null);
+    this.placeKnobs(target);
     this.placeLabels(target);
   }
 

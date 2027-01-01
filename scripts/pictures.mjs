@@ -21,6 +21,8 @@ async function start(colorScheme) {
     await page.locator('input[type=file]').first().setInputFiles(`examples/${name}.tshape.json`);
     await page.getByTestId('viewport').waitFor();
     await home.click();
+    // The editor has a file field too, which must be gone before the next file is opened.
+    await page.getByRole('button', { name: 'New design' }).first().waitFor();
   }
   await page.getByRole('img', { name: 'Preview of Robot' }).waitFor();
   await page.getByRole('img', { name: 'Preview of Bearing bracket' }).waitFor();

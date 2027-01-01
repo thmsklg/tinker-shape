@@ -7,7 +7,9 @@ import type { BodyMesh, Problem } from '../geometry/evaluate';
 import { useEditor } from '../state/editorStore';
 import { isPartHidden } from '../app/showing';
 import { createGeometry, createMaterial, styleMaterial } from './appearance';
+import { touches, type Area } from './area';
 import { themeColour } from './colours';
+import type { Projection } from './Projection';
 
 /** Rebuilding that takes longer than this is mentioned in the status bar (ms). */
 const SLOW_MS = 600;
@@ -148,6 +150,27 @@ export class BodyViews {
   }
 
   private seen = () => [...this.views.values()].filter((v) => v.mesh.visible);
+
+  /** The bodies that a rectangle on the screen touches. */
+  within(area: Area, projection: Projection): string[] {
+    return this.seen()
+      .filter(({ mesh }) => {
+        mesh.updateMatrixWorld();
+        const positions = mesh.geometry.getAttribute('position');
+        const index = mesh.geometry.getIndex();
+        const count = index?.count ?? positions?.count ?? 0;
+        const corner = (i: number) =>
+          projection.toScreenInFront(
+            new THREE.Vector3().fromBufferAttribute(positions, index?.getX(i) ?? i).applyMatrix4(mesh.matrixWorld),
+          );
+        for (let i = 0; i < count; i += 3) {
+          const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
+          if (a && b && c && touches(area, [a, b, c])) return true;
+        }
+        return false;
+      })
+      .map((view) => view.id);
+  }
 
   /** The nearest point of any body under the pointer. */
   hit(raycaster: THREE.Raycaster): THREE.Intersection<THREE.Mesh> | undefined {

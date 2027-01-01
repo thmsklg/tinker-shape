@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/** The colours of X, Y and Z that are common in 3D, bright enough for a dark and a light background. */
+export const AXIS_COLOURS = ['#e5484d', '#30a46c', '#3e8bff'] as const;
+
 let context: CanvasRenderingContext2D | null | undefined;
 
 /**

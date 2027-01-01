@@ -128,8 +128,10 @@ Press **?** in the app for the whole list.
 | Click a side of the cube, Shift+1 to Shift+7 | Look from that side |
 | F, Z, Shift+Z | Fit the design in the view, zoom out, zoom in |
 | Click, Shift+click | Select a shape, several shapes |
+| Shift+drag from empty space | Select every shape the rectangle touches |
 | Click empty space, Esc | Deselect |
 | T, R | Basic: show or hide the arrows, the rings. Advanced: transform the selected part with them |
+| Drag a ring | Turn in the steps chosen below the view; pulled outwards, by single degrees. Click an angle to type it |
 | Shift+M, L | Mirror, align |
 | [ or M, W | Ruler, workplane (W only in Basic) |
 | Shift+F | Round or chamfer single edges (Advanced) |

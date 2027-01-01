@@ -10,17 +10,19 @@ import { clean, toQuaternion, toRotation } from '../document/transform';
 import type { Body, EdgeRef, PrimitiveKind, SketchFeature, Vec3 } from '../document/types';
 import { UI } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
-import { GROUND, isShown, ORIGIN, PICKS_FACES, PLANES, useEditor, type ViewControls, type ViewName, type Workplane as Placement } from '../state/editorStore';
+import { GROUND, isShown, ORIGIN, PICKS_FACES, PLANES, useEditor, type Mode, type ViewControls, type ViewName, type Workplane as Placement } from '../state/editorStore';
 import { useSketch } from '../state/sketchStore';
 import { useLook } from '../state/lookStore';
 import { createLights, createRenderer, HOME_DIRECTION } from './appearance';
+import { areaBetween, type Point } from './area';
 import { AxisButtons } from './AxisButtons';
 import { BodyViews } from './BodyViews';
-import { onThemeChange } from './colours';
+import { AXIS_COLOURS, onThemeChange, themeColour } from './colours';
 import { DefaultPlanes } from './DefaultPlanes';
 import { EdgePicker } from './EdgePicker';
 import { FaceMarks, type MarkedFace } from './FaceMarks';
 import { Projection } from './Projection';
+import { RotationRings, turnAbout } from './RotationRings';
 import { Ruler } from './Ruler';
 import { DRAG_THRESHOLD_PX, SizeHandles } from './SizeHandles';
 import { SketchPad } from './SketchPad';
@@ -39,6 +41,9 @@ const PLANE_REACH_PX = 5;
 const HOME_DISTANCE = 260;
 /** The least a view shows around the middle of the design (mm). */
 const SMALLEST_RADIUS = 50;
+
+/** Where Shift and a drag from empty space selects an area. */
+const SELECTS_AREA: Mode[] = ['select', 'mirror', 'align'];
 
 /** Whether a click takes an edge of a part into the open sketch. */
 const isTakingEdges = () => useEditor.getState().mode === 'sketch' && useSketch.getState().tool === 'edge';
@@ -63,7 +68,11 @@ type Gesture =
       from: THREE.Vector3;
       starts: Start[];
       moved: boolean;
-    };
+    }
+  /** A ring is held. */
+  | { kind: 'turn'; x: number; y: number; moved: boolean; centre: THREE.Vector3; starts: Start[]; turn: THREE.Quaternion }
+  /** A rectangle is drawn from empty space, to select what it touches. */
+  | { kind: 'area'; x: number; y: number; from: Point; element?: HTMLDivElement };
 
 /** Highest point of a body's (rotated) bounding box. */
 function topOf({ body, quaternion }: Start): number {
@@ -88,6 +97,18 @@ const VIEW_DIRECTIONS: Record<Exclude<ViewName, 'fit'>, readonly [number, number
 /** As close to straight up or down as the arrow keys turn the view (radians). */
 const POLE_GAP = 0.001;
 
+/** Where bodies end up when they are turned together about a point. */
+const turnedAbout = (starts: Start[], centre: THREE.Vector3, turn: THREE.Quaternion) =>
+  new Map(
+    starts.map(({ id, position, quaternion }) => [
+      id,
+      {
+        position: position.clone().sub(centre).applyQuaternion(turn).add(centre).toArray().map(clean) as Vec3,
+        rotation: toRotation(turn.clone().multiply(quaternion)),
+      },
+    ]),
+  );
+
 /** The 3D view: the camera, and what the pointer does in it. Each kind of handle is its own class. */
 export class SceneController implements ViewControls {
   private renderer = createRenderer();
@@ -96,7 +117,9 @@ export class SceneController implements ViewControls {
   private camera = new THREE.PerspectiveCamera(45, 1, 1, 20000);
   private projection: Projection;
   private orbit: OrbitControls;
+  /** The arrows. */
   private gizmo: TransformControls;
+  private rings: RotationRings;
   private pivot = new THREE.Object3D();
   private raycaster = new THREE.Raycaster();
 
@@ -132,6 +155,10 @@ export class SceneController implements ViewControls {
     this.sketches = new SketchPad(this.projection, this.values);
     this.cube = new ViewCube(cubeHost, (view) => this.setView(view));
     this.axisButtons = new AxisButtons(this.projection);
+    this.rings = new RotationRings(this.projection, this.values, (axis, degrees) => {
+      const starts = this.starts();
+      placeBodies(turnedAbout(starts, this.turning(starts).centre, turnAbout(axis, degrees)));
+    });
     this.sizes = new SizeHandles(this.projection, this.values, {
       target: () => this.sizeTarget(),
       ray: (event) => this.aim(event).ray,
@@ -148,7 +175,7 @@ export class SceneController implements ViewControls {
     this.camera.up.copy(UP);
     this.scene.add(
       ...createLights(), this.workplane.object, this.planes.object, this.bodies.object, this.edges.object,
-      this.faces.object, this.ruler.object, this.sketches.object, this.pivot,
+      this.faces.object, this.ruler.object, this.sketches.object, this.rings.object, this.pivot,
     );
 
     // Registered before the controls so it can claim presses on bodies first.
@@ -197,6 +224,7 @@ export class SceneController implements ViewControls {
       this.ruler.place();
       this.sketches.place();
       this.sizes.place();
+      this.rings.place();
       this.placeAxisButtons();
       this.cube.turn(this.camera);
     });
@@ -208,7 +236,7 @@ export class SceneController implements ViewControls {
     this.values.close();
     const parts = [
       this.bodies, this.workplane, this.planes, this.edges, this.faces, this.ruler, this.sketches, this.sizes,
-      this.axisButtons, this.gizmo, this.orbit, this.cube, this.renderer,
+      this.axisButtons, this.rings, this.gizmo, this.orbit, this.cube, this.renderer,
     ];
     parts.forEach((part) => part.dispose());
     this.canvas.remove();
@@ -339,6 +367,7 @@ export class SceneController implements ViewControls {
 
     // Leave the gizmo alone while the user is holding it.
     if (!this.gizmo.dragging) this.attachGizmo();
+    if (this.gesture?.kind !== 'turn') this.showRings();
   }
 
   private syncPlanes(): void {
@@ -365,9 +394,11 @@ export class SceneController implements ViewControls {
   /** Lights up the plane that a click would select. */
   private hoverPlane(event: PointerEvent): void {
     const { mode, hovered, set } = useEditor.getState();
-    const plane = this.gizmo.axis ? undefined : this.planeAt(this.aim(event));
+    const isOnRing = this.rings.hover(this.aim(event).ray);
+    const plane = this.gizmo.axis || isOnRing ? undefined : this.planeAt(this.aim(event));
     if (plane !== hovered) set({ hovered: plane });
-    if (mode === 'select') this.canvas.style.cursor = plane ? 'pointer' : '';
+    if (isOnRing) this.canvas.style.cursor = 'grab';
+    else if (mode === 'select') this.canvas.style.cursor = plane ? 'pointer' : '';
     else if (plane) this.canvas.style.cursor = 'pointer';
   }
 
@@ -436,11 +467,11 @@ export class SceneController implements ViewControls {
     const { selection, mode, openFeature } = useEditor.getState();
     const { doc } = useDocument.getState();
     const isOpen = openFeature !== undefined && findFeature(doc, openFeature) !== undefined;
-    if (isOpen || mode !== 'select' || selection.length !== 1) return null;
+    // While turning, the sizes and knobs would sit on top of the rings.
+    if (isOpen || mode !== 'select' || selection.length !== 1 || activeTool() === 'rotate') return null;
     const body = visibleBodies(doc).find((b) => b.id === selection[0]);
     const view = body && this.bodies.get(body.id);
-    // While rotating, the knobs would sit on top of the rotation rings.
-    return body && view && !isPartHidden(body.id) ? { body, view, resizable: activeTool() !== 'rotate' } : null;
+    return body && view && !isPartHidden(body.id) ? { body, view } : null;
   }
 
   private placeAxisButtons(): void {
@@ -457,28 +488,28 @@ export class SceneController implements ViewControls {
     else this.axisButtons.place(mode as 'mirror' | 'align', box);
   }
 
-  // ---- gizmo --------------------------------------------------------------
+  // ---- arrows and rings ---------------------------------------------------
 
   private attachGizmo(): void {
-    const { angleSnap } = useEditor.getState();
-    const tool = activeTool();
     const starts = this.starts();
-    if (!tool || !starts.length) {
+    if (activeTool() !== 'translate' || !starts.length) {
       this.gizmo.detach();
       return;
     }
-    if (starts.length === 1) {
-      this.pivot.position.copy(starts[0].position);
-      this.pivot.quaternion.copy(starts[0].quaternion);
-    } else {
-      new THREE.Box3()
-        .setFromPoints(starts.map((s) => s.position))
-        .getCenter(this.pivot.position);
-      this.pivot.quaternion.identity();
-    }
-    this.gizmo.setMode(tool);
-    this.gizmo.setRotationSnap(angleSnap ? THREE.MathUtils.degToRad(angleSnap) : null);
+    this.pivot.position.copy(this.turning(starts).centre);
+    this.gizmo.setColors(...AXIS_COLOURS, themeColour('--accent'));
     this.gizmo.attach(this.pivot);
+  }
+
+  /** The point that bodies turn about, and how they stand. Several have no angle in common, so they start from 0. */
+  private turning(starts: Start[]): { centre: THREE.Vector3; turn: THREE.Quaternion } {
+    const centre = new THREE.Box3().setFromPoints(starts.map((s) => s.position)).getCenter(new THREE.Vector3());
+    return { centre, turn: starts.length === 1 ? starts[0].quaternion : new THREE.Quaternion() };
+  }
+
+  private showRings(): void {
+    const starts = activeTool() === 'rotate' ? this.starts() : [];
+    this.rings.show(starts.length ? this.turning(starts) : undefined);
   }
 
   /** Move arrows float above the selection, so the body stays free for direct dragging. */
@@ -500,37 +531,27 @@ export class SceneController implements ViewControls {
   private gizmoResult(): Map<string, Partial<Body>> {
     const { snap } = useEditor.getState();
     const toVec3 = (v: THREE.Vector3) => v.toArray().map(clean) as Vec3;
-    if (activeTool() === 'translate') {
-      const snapped = (v: number) => clean(snap ? Math.round(v / snap) * snap : v);
-      const delta = this.pivot.position.clone().sub(this.pivotStart.position);
-      delta.set(snapped(delta.x), snapped(delta.y), snapped(delta.z));
-      return new Map(
-        this.gizmoStarts.map((s) => [s.id, { position: toVec3(s.position.clone().add(delta)) }]),
-      );
-    }
-    const turn = this.pivot.quaternion
-      .clone()
-      .multiply(this.pivotStart.quaternion.clone().invert());
-    const centre = this.pivotStart.position;
+    const snapped = (v: number) => clean(snap ? Math.round(v / snap) * snap : v);
+    const delta = this.pivot.position.clone().sub(this.pivotStart.position);
+    delta.set(snapped(delta.x), snapped(delta.y), snapped(delta.z));
     return new Map(
-      this.gizmoStarts.map(({ id, position, quaternion }) => [
-        id,
-        {
-          position: toVec3(position.clone().sub(centre).applyQuaternion(turn).add(centre)),
-          rotation: toRotation(turn.clone().multiply(quaternion)),
-        },
-      ]),
+      this.gizmoStarts.map((s) => [s.id, { position: toVec3(s.position.clone().add(delta)) }]),
     );
   }
 
   private onGizmoChange = (): void => {
     if (!this.gizmo.dragging) return;
-    for (const [id, { position, rotation }] of this.gizmoResult()) {
+    this.preview(this.gizmoResult());
+  };
+
+  /** Shows bodies somewhere else without changing the design yet. */
+  private preview(places: Map<string, Partial<Body>>): void {
+    for (const [id, { position, rotation }] of places) {
       const mesh = this.bodies.get(id)?.mesh;
       if (position) mesh?.position.set(...position);
       if (rotation) mesh?.quaternion.copy(toQuaternion(rotation));
     }
-  };
+  }
 
   private onGizmoEnd = (): void => {
     this.orbit.enabled = true;
@@ -597,7 +618,21 @@ export class SceneController implements ViewControls {
       this.gesture = isHeld ? { kind: 'draw', ...at, moved: false } : { kind: 'click', ...at };
       return;
     }
+    if (this.rings.grab(this.aim(event).ray)) {
+      this.orbit.enabled = false;
+      const starts = this.starts();
+      this.gesture = {
+        kind: 'turn', x: event.clientX, y: event.clientY, moved: false,
+        starts, centre: this.turning(starts).centre, turn: new THREE.Quaternion(),
+      };
+      return;
+    }
     const hit = this.bodies.hit(this.aim(event));
+    if (!hit && event.shiftKey && SELECTS_AREA.includes(mode)) {
+      this.orbit.enabled = false;
+      this.gesture = { kind: 'area', x: event.clientX, y: event.clientY, from: this.pointIn(event) };
+      return;
+    }
     if (mode === 'workplane' || mode === 'ruler' || mode === 'edges' || PICKS_FACES.includes(mode) || !hit) {
       this.gesture = { kind: 'click', x: event.clientX, y: event.clientY };
       return;
@@ -623,6 +658,28 @@ export class SceneController implements ViewControls {
       moved: false,
     };
   };
+
+  /** Where the pointer is in the view, kept inside it. */
+  private pointIn(event: PointerEvent): Point {
+    const pointer = UI.pointOf(event);
+    const view = UI.rectOf(this.host);
+    return {
+      x: THREE.MathUtils.clamp(pointer.x - view.left, 0, this.host.clientWidth),
+      y: THREE.MathUtils.clamp(pointer.y - view.top, 0, this.host.clientHeight),
+    };
+  }
+
+  private drawArea(event: PointerEvent, gesture: Extract<Gesture, { kind: 'area' }>): void {
+    if (!gesture.element) {
+      gesture.element = document.createElement('div');
+      gesture.element.className = 'ui-marquee';
+      this.host.appendChild(gesture.element);
+    }
+    const { left, top, right, bottom } = areaBetween(gesture.from, this.pointIn(event));
+    Object.assign(gesture.element.style, {
+      left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px`,
+    });
+  }
 
   private dragDelta(
     event: PointerEvent,
@@ -658,6 +715,19 @@ export class SceneController implements ViewControls {
       this.canvas.style.cursor = isOver ? 'pointer' : '';
     }
     if (!gesture && event.target === this.canvas && ['select', 'plane'].includes(useEditor.getState().mode)) this.hoverPlane(event);
+    if (gesture?.kind === 'turn') {
+      // A click that wobbles must not snap the angle to a step.
+      gesture.moved ||= Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= DRAG_THRESHOLD_PX;
+      if (!gesture.moved) return;
+      gesture.turn = this.rings.drag(this.aim(event).ray, useEditor.getState().angleSnap);
+      this.preview(turnedAbout(gesture.starts, gesture.centre, gesture.turn));
+      return;
+    }
+    if (gesture?.kind === 'area') {
+      const travelled = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
+      if (gesture.element || travelled >= DRAG_THRESHOLD_PX) this.drawArea(event, gesture);
+      return;
+    }
     if (gesture?.kind !== 'move') return;
     const travelled = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
     if (!gesture.moved && travelled < DRAG_THRESHOLD_PX) return;
@@ -670,17 +740,35 @@ export class SceneController implements ViewControls {
     this.gizmo.detach();
   };
 
-  private cancelGesture = (): void => {
+  /** Lets go of what the pointer holds. */
+  private endGesture(): void {
+    if (this.gesture?.kind === 'area') this.gesture.element?.remove();
+    this.rings.release();
     this.gesture = undefined;
     this.orbit.enabled = true;
+  }
+
+  private cancelGesture = (): void => {
+    this.endGesture();
     this.sync();
   };
 
   private onPointerUp = (event: PointerEvent): void => {
     const { gesture } = this;
-    this.gesture = undefined;
-    this.orbit.enabled = true;
+    this.endGesture();
     if (!gesture || event.button !== 0) return;
+
+    if (gesture.kind === 'turn') {
+      if (gesture.turn.angleTo(new THREE.Quaternion())) placeBodies(turnedAbout(gesture.starts, gesture.centre, gesture.turn));
+      this.sync();
+      return;
+    }
+    if (gesture.kind === 'area' && gesture.element) {
+      const { selection, select } = useEditor.getState();
+      const touched = this.bodies.within(areaBetween(gesture.from, this.pointIn(event)), this.projection);
+      if (touched.some((id) => !selection.includes(id))) select([...new Set([...selection, ...touched])]);
+      return;
+    }
 
     if (gesture.kind === 'move') {
       const delta = gesture.moved ? this.dragDelta(event, gesture) : null;
