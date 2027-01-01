@@ -10,7 +10,18 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Sizes on the shape | `editor/SizeHandles.ts` | A click turns one into a field. Enter applies, Esc goes back, a click elsewhere applies. |
 | Edge picking | `editor/EdgePicker.ts` | Edges are thicker while they can be picked; the picked ones and the one under the pointer are in the accent. |
 | Mirror and align buttons | `editor/AxisButtons.ts` | Float around the selection, on the sides that face the camera. |
-| Feature list | `components/FeatureList.tsx` | Advanced only. The kit's sidebar rows, in the order the features were made, with the planes first and the parts below. A red triangle marks a feature that could not be applied. |
+| Feature list | `components/FeatureList.tsx` | Advanced only. The kit's sidebar rows, in the order the features were made, with the planes first and the parts below. A red triangle marks a feature that could not be applied. Rows can be dragged; a right click has the same and more as a menu. |
+| Roll back bar | `components/FeatureList.tsx` | A line after the last step that is shown, 12 px to hit. Steps after it are faint; a click on one rolls forward to it. |
+| Variable table | `components/VariableTable.tsx` | Advanced only, on the right; the button at the right of the status bar opens it. The last row makes a new variable. |
+| Arranging a toolbar | `components/ToolGroups.tsx` | From a right click on a tool, or the settings. Tools get a dashed edge and can be dragged, also onto the line of hidden ones below. Basic, Advanced and sketching each keep their own layout. |
+| Saved | `components/Toolbar.tsx` | An icon beside the design's name; only a failure is written out. The app's own name is in the window's title, not in the bar. |
+| Compact | `app.css`, at the end | The style the app starts with. Only there are panels flat, entries 24 px high and tools parted by lines; the other styles keep the kit's spacing. |
+| Formulas | `components/FormulaField.tsx` | The kit's field, showing the formula, with the result as its tooltip. Basic shows only the number. |
+| Using edges | `editor/EdgePicker.ts` | In a sketch, the part under the pointer shows its edges like when they are rounded; a click draws one into the sketch. |
+| Face picking | `editor/FaceMarks.ts` | Picked faces and the one under the pointer are tinted with the accent. |
+| Move and turn handles | `editor/SceneController.ts` | three.js' arrows and rings. Off in Basic until Move or Rotate is pressed; in Advanced only while a transform is open. |
+| Open sketch | `editor/SketchPad.ts` | Advanced only. Lines and points in the text colour, above the parts; what is picked or under the pointer is in the accent, construction lines are dashed. Its tools take the place of the modelling tools. |
+| Dimensions in a sketch | `editor/SketchPad.ts` | The same labels as the sizes on a shape. A click turns one into a field. |
 | Feature dialog | `components/FeatureDialog.tsx` | Advanced only. Floats at the view's top left, one feature at a time. Changes apply straight away; the tick closes it. |
 | Shortcuts | `app/shortcuts.ts` | One table holds every key; tooltips and the list (**?**, or in the settings) are made from it. Keys are Onshape's where it has the same tool. |
 | Left panel | `components/StatusBar.tsx` | The button at the left of the status bar, or Ctrl+B, puts it away. The choice is kept. |
