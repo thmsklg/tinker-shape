@@ -39,6 +39,8 @@
    Switch    input.switch[type=checkbox][role=switch]   on/off that applies straight away, no script needed
    Checkbox  label.check > input      options inside forms
    Field     input                    text; placeholder in muted, grey edge while focused
+   Title     input.ui-title           a name that is a heading until it is clicked, then edited without a box (UI.title())
+   Found     mark                     the letters in a name that match a search
    Date      input[type=date]         a field with the browser's own calendar (follows the theme)
    Text      h3 / .label (section label), .hint (grey sentence)
    Host      .ui-host, .ui-icon       what react/kit.tsx puts round a control or an icon; they take no part in the layout
@@ -220,6 +222,14 @@ h3,
   font-size: 12px;
 }
 
+/* Found letters: what a search matched, in a name. See-through, so it shows on a selected row too; more than
+   22% makes the text hard to read there. */
+mark {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+  border-radius: 2px;
+}
+
 /* Field */
 input {
   width: 100%;
@@ -228,10 +238,36 @@ input::placeholder {
   color: var(--muted);
 }
 /* a field shows the ring as its edge; :focus-within also covers the parts inside a date field */
-input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-within {
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], .ui-title):focus-within {
   outline: none;
   border-color: var(--ring);
 }
+/* Title: a name that reads as a heading and is edited in place (UI.title()). No box, also not while it is edited: a click only
+   sets the text cursor. As wide as its text (a browser without field-sizing: as wide as the room there is). */
+input.ui-title {
+  flex: 0 1 auto;
+  min-width: 2ch;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 20px/1.3 var(--font-display);
+  text-overflow: ellipsis;
+}
+@supports (field-sizing: content) {
+  input.ui-title {
+    field-sizing: content;
+    width: auto;
+  }
+}
+.ui-top input.ui-title {
+  font-size: 15px;
+}
+input.ui-title:not(.ui-keys):focus {
+  outline: none;
+}
+
 /* Date field: as wide as a date, the calendar icon dim until hovered */
 input[type='date'] {
   width: auto;
@@ -1100,6 +1136,13 @@ button.tag:hover {
   opacity: 0;
   transition: opacity 0.2s;
   pointer-events: none;
+}
+#toast.click {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#toast.click:hover {
+  background: var(--button-hover);
 }
 
 /* React puts the kit's own controls and icons in these; the parent lays out what is inside, as if they were not there */

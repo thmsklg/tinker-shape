@@ -3,8 +3,10 @@
 // In the HTML: <button data-icon="name">
 ;(() => {
 
-const svg = (d) =>
-  `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const svg = (d, line = 1.6) =>
+  `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${line}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+// for icons with many parts: as thin as the Compact style makes the others
+const thin = (d) => svg(d, 1.2)
 
 const ICONS = {
   check: svg('<path d="M3 8.5l3.2 3L13 4.5" stroke-width="1.8"/>'),
@@ -99,6 +101,38 @@ const ICONS = {
   ring: svg('<ellipse cx="8" cy="8" rx="6.2" ry="4.4"/><ellipse cx="8" cy="7.4" rx="2.6" ry="1.5"/>'),
   text: svg('<path d="M3 4.5V3h10v1.5M8 3v10M6 13h4"/>'),
   mesh: svg('<path d="M8 1.8l6 4-2.2 7.4H4.2L2 5.8z"/><path d="M2 5.8h12M8 1.8L5.2 5.8l2.8 7.4 2.8-7.4z"/>'),
+  // modelling: what makes or changes a body
+  sketch: thin('<path d="M2 14h12M10.8 1.8l2.5 2.5-6.9 6.9-3.2.7.7-3.2z"/>'),
+  extrude: thin('<path d="M4.5 4.5H14V14H4.5zM4.5 4.5L2 2h9.5L14 4.5M2 2v9.5L4.5 14" stroke-width="1.1"/><path d="M8.5 8.5H14V14H8.5z" stroke-width="1.1" fill="currentColor" fill-opacity=".4"/>'),
+  revolve: thin('<path d="M12.1 4.1a6 6 0 1 0 0 7.8L9.3 9.5a2.3 2.3 0 1 1 0-3z" fill="currentColor" fill-opacity=".4"/><path d="M10.2 8h4.6" stroke-dasharray="1.2 2.2"/>'),
+  sweep: thin('<path d="M2 13v-1.5C2 8.3 4.4 7 6.5 7c2 0 3-1 3-4h4c0 5.3-2.3 7.8-6 7.8-1 0-1.5.4-1.5 1.2v1c0 1.3-4 1.3-4 0z" fill="currentColor" fill-opacity=".4"/><ellipse cx="11.5" cy="3" rx="2" ry="1.1"/>'),
+  loft: thin('<path d="M4.8 3c0 4-.8 7-2.8 9.5L8 14.3l6-1.8c-2-2.5-2.8-5.5-2.8-9.5" fill="currentColor" fill-opacity=".4"/><ellipse cx="8" cy="3" rx="3.2" ry="1.3"/>'),
+  shell: thin('<path d="M4.5 4.5H14V14H4.5zM4.5 4.5L2 2h9.5L14 4.5M2 2v9.5L4.5 14" stroke-width="1.1"/><path d="M7.2 4.5v6.2h4.1V4.5z" stroke-width="1.1" fill="currentColor" fill-opacity=".4"/>'),
+  draft: thin('<path d="M8.4 4.4H14V14H4.8z" fill="currentColor" fill-opacity=".4"/><path d="M8.4 4.4L6.2 2h5.5L14 4.4M6.2 2L2 11.6 4.8 14"/>'),
+  patternLine: thin('<rect x="2" y="2" width="4.6" height="4.6" rx=".6"/><rect x="9.4" y="2" width="4.6" height="4.6" rx=".6" fill="currentColor" fill-opacity=".4"/><rect x="2" y="9.4" width="4.6" height="4.6" rx=".6" fill="currentColor" fill-opacity=".4"/><rect x="9.4" y="9.4" width="4.6" height="4.6" rx=".6" fill="currentColor" fill-opacity=".4"/>'),
+  patternCircle: thin('<circle cx="5.6" cy="3" r="2" stroke-width="1.1"/><circle cx="12.7" cy="5.7" r="2" stroke-width="1.1" fill="currentColor" fill-opacity=".4"/><circle cx="10.4" cy="13" r="2" stroke-width="1.1" fill="currentColor" fill-opacity=".4"/><circle cx="3.3" cy="10.3" r="2" stroke-width="1.1" fill="currentColor" fill-opacity=".4"/><path d="M1.5 5.2l13 5.6" stroke-width="1" stroke-dasharray="1.4 2.2"/>'),
+  variable: thin('<path d="M4 2.5c-2 3-2 8 0 11M12 2.5c2 3 2 8 0 11M5.9 5.9c1.3-.6 1.8.5 2.1 2.1s.8 2.7 2.1 2.1M10.3 5.7l-4.6 4.6"/>'),
+  // drawing on a plane: a ring is a point that is clicked
+  line: thin('<path d="M4.9 11.1l6.2-6.2"/><circle cx="3.4" cy="12.6" r="1.6" stroke-width="1.1"/><circle cx="12.6" cy="3.4" r="1.6" stroke-width="1.1"/>'),
+  rectangle: thin('<path d="M3.4 10.5V3.4h7.1M12.6 5.5v7.1H5.5"/><circle cx="12.6" cy="3.4" r="1.6" stroke-width="1.1"/><circle cx="3.4" cy="12.6" r="1.6" stroke-width="1.1"/>'),
+  rectangleCentre: thin('<path d="M10.5 3.4H2.4v9.4h10.2V5.5"/><circle cx="12.6" cy="3.4" r="1.6" stroke-width="1.1"/><circle cx="7.5" cy="8.1" r="1.6" stroke-width="1.1"/>'),
+  circle: thin('<path d="M12.5 6a5.6 5.6 0 1 1-2.5-2.5"/><circle cx="11.6" cy="4.4" r="1.6" stroke-width="1.1"/><circle cx="7.5" cy="8.5" r="1.6" stroke-width="1.1"/>'),
+  arc: thin('<path d="M2.8 9.7a5.6 5.6 0 0 1 3.3-3.5M9.9 6.2a5.6 5.6 0 0 1 3.3 3.5"/><circle cx="2.4" cy="11.6" r="1.6" stroke-width="1.1"/><circle cx="8" cy="5.8" r="1.6" stroke-width="1.1"/><circle cx="13.6" cy="11.6" r="1.6" stroke-width="1.1"/><circle cx="8" cy="11.6" r="1" fill="currentColor" stroke="none"/>'),
+  roundCorner: thin('<path d="M2.5 13.5V10A7.5 7.5 0 0 1 10 2.5h3.5"/><path d="M2.5 5.5v-3h3" stroke-width="1.1" stroke-dasharray="1.3 2"/>'),
+  trim: thin('<circle cx="3.6" cy="4.5" r="1.9"/><circle cx="3.6" cy="11.5" r="1.9"/><path d="M5.2 5.6L14 12.5M5.2 10.4L14 3.5"/>'),
+  extend: thin('<path d="M1.5 8H5" stroke-width="1.9"/><circle cx="8" cy="8" r="0.9" fill="currentColor" stroke="none"/><circle cx="10.8" cy="8" r="0.9" fill="currentColor" stroke="none"/><path d="M14 2.5v11"/>'),
+  offset: thin('<path d="M2 13.5V6.5a4 4 0 0 1 8 0v1.3h4v5.7H9.7M5 13.5v-7a1 1 0 0 1 2 0v4.2h4.1"/>'),
+  useEdge: thin('<path d="M4.5 4.5H14V14H4.5zM4.5 4.5L2 2h9.5L14 4.5M2 2v9.5L4.5 14" stroke-width="1.1"/><path d="M4.5 4.9v8.7" stroke-width="2.2"/>'),
+  construction: thin('<path d="M2 2.5v11"/><path d="M14 2.5v11" stroke-dasharray="2.2 2.2"/><path d="M11 5.5H5M6.6 3.9L5 5.5l1.6 1.6M5 10.5h6M9.4 8.9l1.6 1.6-1.6 1.6" stroke-width="1.1"/>'),
+  dimension: thin('<path d="M4.8 11.2l6.4-6.4M8 4.8h3.2V8M8 11.2H4.8V8M11.6 1.7l2.7 2.7M1.7 11.6l2.7 2.7"/>'),
+  // rules between lines and points
+  coincident: thin('<path d="M2 14l3.3-3.3M10.7 5.3L14 2"/><path d="M10.9 10.9L13.7 13.7" stroke-width="1.9"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>'),
+  horizontal: thin('<path d="M2.5 8h11" stroke-width="1.9"/>'),
+  vertical: thin('<path d="M8 2.5v11" stroke-width="1.9"/>'),
+  parallel: thin('<path d="M2.2 5.7l8 8" stroke-width="1.9"/><path d="M6.3 2.3l7.7 7.7"/>'),
+  perpendicular: thin('<path d="M2.5 13.3h11" stroke-width="1.9"/><path d="M6.5 2v10M6.5 7.8h4.5v4"/>'),
+  equal: thin('<path d="M4 5.8h8M4 10.2h8" stroke-width="1.9"/>'),
+  tangent: thin('<path d="M2.2 12L12 2.2" stroke-width="1.9"/><circle cx="10.6" cy="10" r="3.6"/>'),
 }
 
 // Fill every [data-icon] element below root. Safe to call again: an icon that is already there is replaced, not added twice.

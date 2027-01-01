@@ -26,7 +26,7 @@
   ]
 
   /* Scale: the size of the whole app in percent. Ctrl + wheel anywhere, Ctrl + plus and Ctrl + minus change it, Ctrl + 0
-     goes back to 100%. A part with its own Ctrl + wheel (a picture, a grid of tiles) keeps it by calling preventDefault().
+     or a click on the "Size 120%" note goes back to 100%. A part with its own Ctrl + wheel (a picture, a grid of tiles) keeps it by calling preventDefault().
      scaling(saved, onChange?) -> { set(percent) }   call once at start. onChange(percent) runs when the user changed it:
      save it there and show it in the settings. set() is for the settings control and doesn't call onChange. */
   const SCALES = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]
@@ -45,7 +45,7 @@
     const change = (percent) => {
       const before = now
       set(percent)
-      toast(`Size ${now}%`)
+      toast(`Size ${now}%`, '', now === 100 ? null : { title: 'Back to 100%', run: () => change(100) })
       if (now !== before) onChange?.(now)
     }
     const step = (dir) => change((dir > 0 ? SCALES.find((s) => s > now) : SCALES.findLast((s) => s < now)) ?? now)
@@ -228,7 +228,8 @@
   }
 
   // A short message at the top, in the past tense ("Moved 4 files"). Creates its own element.
-  function toast(text, color) {
+  // click: { title, run } makes the note clickable while it shows; it then stays as long as the mouse is on it.
+  function toast(text, color, click) {
     let el = $('toast')
     if (!el) {
       el = document.createElement('div')
@@ -239,8 +240,22 @@
     el.textContent = text
     el.style.color = color || ''
     el.style.opacity = 1
-    clearTimeout(toast.t)
-    toast.t = setTimeout(() => (el.style.opacity = 0), 1500)
+    const clickable = (on) => {
+      el.classList.toggle('click', on)
+      el.title = on ? click.title : ''
+      el.onclick = on ? click.run : null
+    }
+    const leave = () => {
+      clearTimeout(toast.t)
+      toast.t = setTimeout(() => {
+        el.style.opacity = 0
+        clickable(false)
+      }, 1500)
+    }
+    clickable(!!click)
+    el.onpointerenter = () => clearTimeout(toast.t)
+    el.onpointerleave = leave
+    leave()
   }
 
   /* Dialog. actions: [{label, value, kind: 'primary' | 'danger'}]
@@ -867,5 +882,53 @@
     }
   }
 
-  window.UI = { $, esc, ACCENTS, STYLES, STYLE_PARTS, SCALES, scaling, widths, rectOf, pointOf, windowSize, applyTheme, applyStyle, styleParts, stylePicker, toast, openDialog, ask, segmented, dropdown, busy, menu, popover, sidebar, section, jump, slider }
+  /* Title: a name that reads as a heading until it is clicked, then it is edited in place (rename a design, a project).
+     title(input, value, onCommit) -> { set(value) }
+     Enter or leaving it calls onCommit(text) when the text is new, Esc goes back. It then shows the value last set, so the
+     app accepts a name with set(), and one it doesn't want (an empty one) is gone by itself. */
+  function title(input, value, onCommit) {
+    let current = value
+    let editing = false
+    let dropped = false
+    let clicked = false
+    let away = false // the window lost the focus, not the title
+    const show = () => (input.value = current)
+    input.classList.add('ui-title')
+    input.type = 'text'
+    input.spellcheck = false
+    input.addEventListener('pointerdown', () => {
+      clicked = !editing
+      input.classList.remove('ui-keys')
+    })
+    // a browser shows its focus ring on every field, also a clicked one: here it is for the keyboard only
+    input.addEventListener('focus', () => {
+      if (!away) input.classList.toggle('ui-keys', !clicked)
+      editing = true
+      clicked = dropped = away = false
+    })
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return
+      dropped = e.key === 'Escape'
+      e.preventDefault()
+      e.stopPropagation()
+      input.blur()
+    })
+    input.addEventListener('blur', () => {
+      editing = false
+      away = document.activeElement === input
+      const text = input.value.trim()
+      if (!dropped && text !== current) onCommit(text)
+      show()
+      input.scrollLeft = 0
+    })
+    show()
+    return {
+      set: (v) => {
+        current = v
+        if (!editing) show()
+      },
+    }
+  }
+
+  window.UI = { $, esc, ACCENTS, STYLES, STYLE_PARTS, SCALES, scaling, widths, rectOf, pointOf, windowSize, applyTheme, applyStyle, styleParts, stylePicker, toast, openDialog, ask, segmented, dropdown, busy, menu, popover, sidebar, section, jump, slider, title }
 })()

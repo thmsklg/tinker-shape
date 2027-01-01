@@ -35,6 +35,10 @@
 [data-ui-size='compact'] {
   --pad: 10px;
 }
+/* thinner lines in the kit's icons (icons.js draws them 1.6 wide) */
+[data-ui-size='compact'] svg[stroke-width='1.6'] {
+  stroke-width: 1.2;
+}
 [data-ui-size='roomy'] {
   --pad: 20px;
 }
@@ -78,19 +82,19 @@
 }
 
 /* Only fields you type in: sliders, switches and colour fields are inputs too */
-[data-ui-fields='sunk'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], :focus-within) {
+[data-ui-fields='sunk'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], .ui-title, :focus-within) {
   background: var(--sunk);
   border-color: transparent;
 }
-[data-ui-fields='sunk'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-within {
+[data-ui-fields='sunk'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], .ui-title):focus-within {
   background: var(--sunk);
 }
-[data-ui-fields='line'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
+[data-ui-fields='line'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], .ui-title) {
   background: transparent;
   border-color: transparent transparent var(--muted);
   border-radius: 0;
 }
-[data-ui-fields='line'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']):focus-within {
+[data-ui-fields='line'] input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], .ui-title):focus-within {
   border-bottom-color: var(--text); /* the line is already in the ring's grey */
 }
 
