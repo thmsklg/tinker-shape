@@ -37,16 +37,18 @@ const steps = (values: number[], unit: string) => [
   { value: 0, label: 'Off' },
   ...values.map((value) => ({ value, label: `${value}${unit}` })),
 ];
-const GRID_STEPS = steps([0.1, 0.5, 1, 2, 5, 10], ' mm');
+export const GRID_STEPS = steps([0.1, 0.5, 1, 2, 5, 10], ' mm');
 const ANGLE_STEPS = steps([1, 5, 15, 45, 90], '°');
 
 export function StatusBar() {
   const count = useDocument((s) => visibleBodies(s.doc).length);
-  const { snap, angleSnap, mode, message, problems, workplane, set } = useEditor();
-  const { advanced, sidebar, variables } = useLook();
+  const { snap, angleSnap, mode, message, problems, workplane, shapeSketch, set } = useEditor();
+  const { advanced, sidebar, properties, variables } = useLook();
   const sketchTool = useSketch((s) => s.tool);
   // While drawing, what went wrong matters more than what to do next.
-  const hint = mode === 'sketch' ? message || SKETCH_HINTS[sketchTool] : HINTS[mode] || message;
+  const sketchHint = shapeSketch && sketchTool === 'pick'
+    ? 'Click lines and points to pick them, or drag them.' : SKETCH_HINTS[sketchTool];
+  const hint = mode === 'sketch' ? message || sketchHint : HINTS[mode] || message;
   // Basic has no design tree to show the red mark in, so problems are also named here.
   const [problem] = Object.values(problems);
 
@@ -70,6 +72,9 @@ export function StatusBar() {
         <Dropdown label="Snap grid" options={GRID_STEPS} value={snap} onChange={(v) => set({ snap: v })} />
         Angle
         <Dropdown label="Snap angle" options={ANGLE_STEPS} value={angleSnap} onChange={(v) => set({ angleSnap: v })} />
+        {!advanced && (
+          <IconButton icon="panelRight" label="Properties" on={properties} onClick={() => useLook.setState({ properties: !properties })} />
+        )}
         {advanced && (
           <IconButton icon="variable" label="Variable table" on={variables} onClick={() => useLook.setState({ variables: !variables })} />
         )}

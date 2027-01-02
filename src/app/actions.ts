@@ -47,8 +47,9 @@ export function addFeatures(features: Feature[], bodyIds: string[]): void {
 /** Switches between Basic and Advanced, leaving nothing active that Basic cannot show. */
 export function setAdvanced(advanced: boolean): void {
   if (!advanced) {
-    const { mode, selection, select, set, workplane } = editor();
-    if (mode === 'edges' || mode === 'sketch' || PICKS_FACES.includes(mode)) set({ mode: 'select', workplane: mode === 'sketch' ? GROUND : workplane });
+    const { mode, selection, select, set, workplane, shapeSketch } = editor();
+    // The editor of the Sketch extrusion shape is the same in both.
+    if (mode === 'edges' || (mode === 'sketch' && !shapeSketch) || PICKS_FACES.includes(mode)) set({ mode: 'select', workplane: mode === 'sketch' ? GROUND : workplane });
     select([...new Set(selection.map((id) => rootOf(doc(), id)))]);
   }
   // Each has its own way to show the handles, so none are left over from the other.

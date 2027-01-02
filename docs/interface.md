@@ -26,10 +26,12 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Face picking | `editor/FaceMarks.ts` | Picked faces and the one under the pointer are tinted with the accent. |
 | Move and turn handles | `editor/SceneController.ts`, `editor/RotationRings.ts` | three.js' arrows, and a ring for each axis. Both use the red, green and blue that are common for X, Y and Z, so not tokens, and the accent while in use. A ring turns in the steps chosen in the status bar. A second ring appears around it while it is held; out there it goes by single degrees. The angles beside them become a field with a click, like the sizes. Off in Basic until Move or Rotate is pressed; in Advanced only while a transform is open. |
 | Open sketch | `editor/SketchPad.ts` | Advanced only. Lines and points in the text colour, above the parts; what is picked or under the pointer is in the accent, construction lines are dashed. Its tools take the place of the modelling tools. |
+| Sketch extrusion | `components/ShapeSketch.tsx` | Both modes. The last entry of the shapes, dragged onto a flat face. The feature dialog's frame with only what is needed to draw an outline; the parts are faded meanwhile, and Basic's tools are put away. |
 | Dimensions in a sketch | `editor/SketchPad.ts` | The same labels as the sizes on a shape. A click turns one into a field. |
 | Feature dialog | `components/FeatureDialog.tsx` | Advanced only. Floats at the view's top left, one feature at a time. Changes apply straight away; the tick closes it. |
 | Shortcuts | `app/shortcuts.ts` | One table holds every key; tooltips and the list (**?**, or in the settings) are made from it. Keys follow what is common in CAD. |
 | Left panel | `components/StatusBar.tsx` | The button at the left of the status bar, or Ctrl+B, puts it away. The choice is kept. |
+| Properties panel | `components/StatusBar.tsx` | Basic only. The button at the right of the status bar puts it away. The choice is kept. |
 | Login | `components/LoginScreen.tsx` | Only on a server with a password. A screen of its own over everything, with the kit's card, field and button. If a login runs out, the open design stays as it is behind it. |
 | User menu | `components/UserMenu.tsx` | At the end of the top bar, only on a server with a password. Holds Log out. |
 | View cube | `editor/ViewCube.ts` | Turns with the camera. A click on a side looks from there. |

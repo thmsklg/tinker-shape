@@ -24,6 +24,8 @@ export interface Look {
   shading: Shading;
   /** Whether the left panel is shown. */
   sidebar: boolean;
+  /** Whether Basic shows the properties on the right. */
+  properties: boolean;
   /** Whether Advanced shows the variable table on the right. */
   variables: boolean;
   /** The toolbars the user has arranged; the others are as they come. */
@@ -40,6 +42,7 @@ export const useLook = create<Look>()(() => ({
   perspective: true,
   shading: 'edges',
   sidebar: true,
+  properties: true,
   variables: false,
   toolbars: {},
 }));

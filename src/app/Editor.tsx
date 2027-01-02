@@ -3,6 +3,7 @@ import { FeatureDialog } from '../components/FeatureDialog';
 import { FeatureList } from '../components/FeatureList';
 import { Inspector, SelectionTitle } from '../components/Inspector';
 import { ShapeLibrary } from '../components/ShapeLibrary';
+import { ShapeSketch } from '../components/ShapeSketch';
 import { StatusBar } from '../components/StatusBar';
 import { Toolbar } from '../components/Toolbar';
 import { VariableTable } from '../components/VariableTable';
@@ -18,10 +19,11 @@ import { useWindowTitle } from './windowTitle';
 
 export function Editor({ id }: { id: string }) {
   const [loaded, setLoaded] = useState(false);
-  const { advanced, sidebar, variables } = useLook();
+  const { advanced, sidebar, properties, variables } = useLook();
   const name = useDocument((s) => s.name);
   useWindowTitle(loaded ? name : undefined);
   const hasSelection = useEditor((s) => s.selection.length > 0);
+  const isDrawingShape = useEditor((s) => s.shapeSketch !== undefined);
 
   useEffect(() => {
     let current = true;
@@ -63,8 +65,8 @@ export function Editor({ id }: { id: string }) {
           {advanced ? <FeatureList /> : <div className="ui-fade ts-scroll"><ShapeLibrary /></div>}
         </aside>
       )}
-      <Viewport>{advanced && <FeatureDialog />}</Viewport>
-      {!advanced && (
+      <Viewport>{isDrawingShape ? <ShapeSketch /> : advanced && <FeatureDialog />}</Viewport>
+      {!advanced && properties && (
         <aside className="ui-side right ts-side" data-testid="inspector" aria-label="Properties">
           <div className="ui-fade ts-scroll">
             {hasSelection && <SelectionTitle />}

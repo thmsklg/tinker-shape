@@ -177,7 +177,7 @@ export function Toolbar() {
         <IconButton icon="undo" label={withKeys('Undo', 'undo')} disabled={!past.length} onClick={undo} />
         <IconButton icon="redo" label={withKeys('Redo', 'redo')} disabled={!future.length} onClick={redo} />
       </Group>
-      {!isAdvanced && <BasicTools />}
+      {!isAdvanced && !isSketching && <BasicTools />}
       <span className="ts-spring" />
       <Segmented
         label="How much to show"

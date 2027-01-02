@@ -12,6 +12,8 @@ const HOLE_OPACITY = 0.45;
 /** With x-ray, what is inside shows through. */
 const XRAY_OPACITY = { solid: 0.35, hole: 0.15 };
 const EDGE_OPACITY = { edges: 0.35, plain: 0, xray: 0.6, lines: 1 } satisfies Record<Shading, number>;
+/** Parts that are only there to draw against. */
+const FADED = { surface: 0.2, edges: 0.25 };
 const OUTLINE_PX = 1.5;
 /** Triangles of an imported mesh that meet at less than this look like one smooth surface. */
 const SMOOTH_DEGREES = 30;
@@ -47,9 +49,9 @@ export const createMaterial = () =>
     polygonOffsetUnits: 1,
   });
 
-export function styleMaterial(material: THREE.MeshStandardMaterial, body: Body, shading: Shading = 'edges'): void {
+export function styleMaterial(material: THREE.MeshStandardMaterial, body: Body, shading: Shading = 'edges', isFaded = false): void {
   const seeThrough = shading === 'xray' ? XRAY_OPACITY : { solid: 1, hole: HOLE_OPACITY };
-  const opacity = shading === 'lines' ? 1 : seeThrough[body.hole ? 'hole' : 'solid'];
+  const opacity = isFaded ? FADED.surface : shading === 'lines' ? 1 : seeThrough[body.hole ? 'hole' : 'solid'];
   material.color.set(body.hole ? HOLE_COLOR : body.color);
   // Whether a surface is see-through is built into its shader, which has to be made again.
   if (material.transparent !== opacity < 1) material.needsUpdate = true;
@@ -61,12 +63,12 @@ export function styleMaterial(material: THREE.MeshStandardMaterial, body: Body, 
 }
 
 /** The lines of a body: its edges, and the outline that only the style with nothing but lines needs. */
-export function styleLines(edges: THREE.LineBasicMaterial, outline: THREE.ShaderMaterial, body: Body, shading: Shading, isSelected: boolean): void {
+export function styleLines(edges: THREE.LineBasicMaterial, outline: THREE.ShaderMaterial, body: Body, shading: Shading, isSelected: boolean, isFaded = false): void {
   if (isSelected) edges.color.copy(themeColour('--accent'));
   else if (shading === 'lines' && body.hole) edges.color.set(HOLE_COLOR);
   // On a surface the edges are darker than it. With less or nothing behind them they have to stand out from the page.
   else edges.color.copy(shading === 'lines' || shading === 'xray' ? themeColour('--text') : BLACK);
-  edges.opacity = isSelected ? 1 : EDGE_OPACITY[shading];
+  edges.opacity = isFaded ? FADED.edges : isSelected ? 1 : EDGE_OPACITY[shading];
   edges.visible = edges.opacity > 0;
   outline.visible = shading === 'lines';
   outline.uniforms.color.value.copy(edges.color);
