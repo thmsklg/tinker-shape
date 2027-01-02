@@ -36,8 +36,8 @@ export function ShapeSketch() {
         <div className="ts-sections">
           <span className="hint">
             {problem
-              ? 'Click from point to point until the outline is closed. Esc ends a line.'
-              : 'The outline is closed.'}
+              ? 'Click from point to point until the outline is closed. Esc ends a line, or cancels.'
+              : 'The outline is closed. Enter creates the shape, Esc cancels.'}
           </span>
           <div className="ts-row">
             <Segmented label="Tool" options={TOOLS} value={tool} onChange={use} />

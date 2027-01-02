@@ -96,7 +96,8 @@ Planned, in this order: tabs along the bottom for assemblies and drawings, then 
 - **A used edge is a curve that cannot be moved** (`document/usedEdges.ts`). It is read from the part as it was at the sketch's step, so
   later steps never change it, and the solver fits the rest of the sketch to it.
 - **A body is stored where it was before a group took it in.** So a step never depends on a later one, and rolling back is only a shorter
-  list; the steps after the bar are `later` in the document store. Saving needs all of them: use `wholeDoc`.
+  list; the steps after the bar are `later` in the document store. Saving needs all of them, but not a
+  drawing for the Sketch extrusion shape that is not finished: use `docToSave`.
 - **A formula is kept beside the number it gives,** so the geometry only ever sees numbers (`document/variables.ts`).
 - **A feature only refers to earlier ones, by id.** Bodies taken into a group stay in the list and can still be changed.
 - **What is made from a sketch follows it.** It stores only what was done to it since; `indexOf` in `document/features.ts` works out where it

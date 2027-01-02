@@ -24,6 +24,8 @@ interface DocumentState extends Version {
   loads: number;
   /** Throws if a later step of a design that is rolled back could not follow. */
   apply(change: (doc: Doc) => Doc, coalesceKey?: string): void;
+  /** Goes back to before a feature was added, and leaves nothing of it for Undo or Redo. */
+  forget(id: string): void;
   /** Shows more or fewer steps, which is no change that could be undone. */
   roll(version: Version): void;
   undo(): void;
@@ -71,6 +73,12 @@ export const useDocument = create<DocumentState>()((set) => ({
         lastKey: coalesceKey,
         lastTime: now,
       };
+    }),
+  forget: (id) =>
+    set((s) => {
+      const versions = [...s.past, versionOf(s)];
+      const first = versions.findIndex((v) => v.doc.features.some((f) => f.id === id));
+      return first > 0 ? { ...versions[first - 1], past: versions.slice(0, first - 1), future: [], lastKey: undefined } : s;
     }),
   roll: ({ doc, later }) => set({ doc, later, lastKey: undefined }),
   undo: () =>
