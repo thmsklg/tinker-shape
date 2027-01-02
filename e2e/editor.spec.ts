@@ -296,9 +296,9 @@ test('the start page previews, renames and deletes designs', async ({ page }) =>
   const download = page.waitForEvent('download');
   await card.getByRole('button', { name: 'Save Robot as a file' }).click();
   const shared = await download;
-  expect(shared.suggestedFilename()).toBe('Robot.tshape.json');
+  expect(shared.suggestedFilename()).toBe('Robot.knubbel.json');
   const json = JSON.parse(await readFile(await shared.path(), 'utf8'));
-  expect([json.format, json.name, json.features.length]).toEqual(['tinker-shape', 'Robot', 2]);
+  expect([json.format, json.name, json.features.length]).toEqual(['knubbel', 'Robot', 2]);
 
   await page.getByRole('button', NEW).click();
   await expect(count(page)).toHaveText('0 objects');

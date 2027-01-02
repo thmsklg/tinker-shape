@@ -1,12 +1,14 @@
 import type { Project } from '../document/types';
 
+/** The app's name before, as in SETTINGS_KEY. Under another one, designs that are already there would be gone. */
+const DATABASE = 'tinker-shape';
 const STORE = 'projects';
 
 let database: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
   database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('tinker-shape', 1);
+    const request = indexedDB.open(DATABASE, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

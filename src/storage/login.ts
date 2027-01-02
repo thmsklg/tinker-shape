@@ -6,7 +6,7 @@ export interface Health {
   app?: string;
   /** Only there if the server has a password. */
   login?: 'needed' | 'done';
-  /** Only there if it is TinkerShape.exe, not a server that somebody else may look after. */
+  /** Only there if it is Knubbel.exe, not a server that somebody else may look after. */
   windowsApp?: boolean;
 }
 

@@ -1,4 +1,4 @@
-# TinkerShape: instructions for agents
+# Knubbel: instructions for agents
 
 A CAD app that runs on the user's own computer: direct modelling (drag shapes, solid and hole, group) on top of
 engineering foundations (exact geometry, a design that stays changeable). When the two pull apart, keep the direct way in
@@ -14,7 +14,7 @@ The maintainer's own agents also follow `docs/github.md` in app-kit, which holds
 - A pull request that changes how something looks has screenshots in its description, beside the point each one shows. Take them from
   the running app with an example design, look at them yourself first, and upload them with `gh pr create --attach`.
 - Say what you did not check.
-- Do not name other CAD products in the app, the code, commits, pull requests or release notes: say what TinkerShape does instead. The
+- Do not name other CAD products in the app, the code, commits, pull requests or release notes: say what Knubbel does instead. The
   only place for them is the note in the README that it is independent of them.
 
 ## If you change this, also do that
@@ -24,10 +24,10 @@ A change is not finished until its row is done, in the same pull request.
 | You changed | Also do |
 | --- | --- |
 | How something looks | Look at it in dark and light, in Basic and Advanced, and in a narrow window. Run `npm run pictures` if the README shows it. |
-| Something only TinkerShape has in its interface | Update `docs/interface.md`. |
+| Something only Knubbel has in its interface | Update `docs/interface.md`. |
 | The file format | Raise `VERSION` in `serializer.ts`, read the older one, and test that an old file still opens. |
 | A kind of feature | Follow the list under "Rules that keep a design changeable". |
-| What a user can do | Check that the README is still true. It sells the app in a minute of reading: add only what a newcomer would pick TinkerShape for, and never keys or a full list of functions. Keys belong in `app/shortcuts.ts`, which makes the list in the app. |
+| What a user can do | Check that the README is still true. It sells the app in a minute of reading: add only what a newcomer would pick Knubbel for, and never keys or a full list of functions. Keys belong in `app/shortcuts.ts`, which makes the list in the app. |
 | How the server is run | Update `docs/server.md`. |
 | The kit | Not here: change app-kit, then run its `update-apps.py`. |
 
@@ -40,7 +40,7 @@ A change is not finished until its row is done, in the same pull request.
 | `npm test` | Unit tests, with the real geometry kernels (a few seconds) |
 | `npm run test:e2e` | Browser tests, in Edge on Windows, in Playwright's Chromium elsewhere |
 | `npm run build` | Type check and build into `dist/` |
-| `npm run build:windows` | Builds `dist-windows/TinkerShape.exe`, on Windows only |
+| `npm run build:windows` | Builds `dist-windows/Knubbel.exe`, on Windows only |
 | `npm run test:windows` | Starts that file without a visible window and makes a design in it |
 | `npm run pictures` | Retakes the README's pictures, needed after a visible change |
 
@@ -66,7 +66,7 @@ document  →  recipe  →  worker: Evaluator  →  triangles, normals, edges  �
 | `src/components/` | The interface around the view | all of the above |
 | `src/kit/` | Copies of app-kit. Never edit them here | nothing |
 | `docker/` | The server: `serve.mjs` does the work, `login.mjs` guards it with a password if one is set, `server.mjs` starts it in the image and the zip | nothing |
-| `windows/` | `TinkerShape.exe`: Node, the server and the built app in one file, shown in an Edge window | `docker/serve.mjs` |
+| `windows/` | `Knubbel.exe`: Node, the server and the built app in one file, shown in an Edge window | `docker/serve.mjs` |
 | `examples/` | Designs to open and try; a test checks that they still work | |
 
 ## Basic and Advanced
@@ -119,7 +119,7 @@ Planned, in this order: tabs along the bottom for assemblies and drawings, then 
 
 - The look comes from app-kit, a private repo the maintainer's apps share. Import controls only from `src/kit/react/kit.tsx`. If one is
   missing, add it to app-kit first and copy it over. No Tailwind, no other icon set, no colours of the app's own.
-- `docs/interface.md` lists what TinkerShape adds to the kit, and why.
+- `docs/interface.md` lists what Knubbel adds to the kit, and why.
 - Plain words, British spelling. A control says what it does; a problem says what is wrong and never shows a kernel message.
 
 ## Style
@@ -131,3 +131,6 @@ Planned, in this order: tabs along the bottom for assemblies and drawings, then 
 ## Files from earlier versions
 
 Projects saved by Thinker CAD, which this app started from, still open (`document/legacy.ts`).
+
+The app was called TinkerShape until January 2027. Places that hold people's designs keep that name on purpose, or they would be lost: the
+browser's storage, the Docker volume, and the data folder of whoever already has one. Files that say `tinker-shape` still open.

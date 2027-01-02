@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const COOKIE = 'tinker-shape-login';
+const COOKIE = 'knubbel-login';
 const SECOND = 1000;
 const LASTS = 30 * 24 * 60 * 60 * SECOND;
 /** Wrong passwords in a row before the next try has to wait, each time twice as long, up to the longest wait. */

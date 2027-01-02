@@ -16,7 +16,7 @@ let time: number;
 let stop: (() => Promise<void>)[];
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), 'tinker-shape-'));
+  dataDir = await mkdtemp(join(tmpdir(), 'knubbel-'));
   time = Date.now();
   stop = [];
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -50,7 +50,7 @@ const cookieOf = (response: Response) => response.headers.get('set-cookie')!.spl
 describe('a server without a password', () => {
   test('asks nobody to log in', async () => {
     const { ask } = await start();
-    expect(await (await ask('/api/health')).json()).toEqual({ app: 'tinker-shape' });
+    expect(await (await ask('/api/health')).json()).toEqual({ app: 'knubbel' });
     expect((await ask('/api/workspaces')).status).toBe(200);
   });
 });
@@ -58,7 +58,7 @@ describe('a server without a password', () => {
 describe('a server with a password', () => {
   test('gives designs and settings only to those who have it', async () => {
     const { ask, logIn } = await start(PASSWORD);
-    const workspace = JSON.stringify({ format: 'tinker-shape', id: 'abc' });
+    const workspace = JSON.stringify({ format: 'knubbel', id: 'abc' });
     const put = { method: 'PUT', body: workspace, headers: { 'Content-Type': 'application/json' } };
     for (const [path, options] of [
       ['/api/workspaces'], ['/api/workspaces/abc'], ['/api/settings'], ['/api/anything'], ['/%61pi/workspaces'],
@@ -68,7 +68,7 @@ describe('a server with a password', () => {
     }
     // The app itself has to load, to ask for the password.
     expect(await (await ask('/')).text()).toBe('the app');
-    expect(await (await ask('/api/health')).json()).toEqual({ app: 'tinker-shape', login: 'needed' });
+    expect(await (await ask('/api/health')).json()).toEqual({ app: 'knubbel', login: 'needed' });
 
     const answer = await logIn(PASSWORD);
     expect(answer.status).toBe(204);
@@ -76,7 +76,7 @@ describe('a server with a password', () => {
     const cookie = cookieOf(answer);
     expect((await ask('/api/workspaces/abc', cookie, put)).status).toBe(204);
     expect(await (await ask('/api/workspaces', cookie)).json()).toHaveLength(1);
-    expect(await (await ask('/api/health', cookie)).json()).toEqual({ app: 'tinker-shape', login: 'done' });
+    expect(await (await ask('/api/health', cookie)).json()).toEqual({ app: 'knubbel', login: 'done' });
   });
 
   test.each(['', 'wrong', `${PASSWORD} `, null, 5, { length: 13 }])('does not take %j', async (typed) => {

@@ -2,13 +2,13 @@
 
 <img src="public/icon.svg" width="96" alt="">
 
-# TinkerShape
+# Knubbel
 
 **As easy as building blocks, as exact as engineering CAD, and all on your own computer.**
 
-[Download](https://github.com/thmsklg/tinker-shape/releases) · [Run it on a server](docs/server.md) · [Contribute](CONTRIBUTING.md)
+[Download](https://github.com/thmsklg/knubbel/releases) · [Run it on a server](docs/server.md) · [Contribute](CONTRIBUTING.md)
 
-[![CI](https://github.com/thmsklg/tinker-shape/actions/workflows/ci.yml/badge.svg)](https://github.com/thmsklg/tinker-shape/actions/workflows/ci.yml)
+[![CI](https://github.com/thmsklg/knubbel/actions/workflows/ci.yml/badge.svg)](https://github.com/thmsklg/knubbel/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-6db25a)](LICENSE)
 
 <picture>
@@ -18,7 +18,7 @@
 
 </div>
 
-TinkerShape is a free, open-source app for designing 3D parts. Drag shapes together for a quick print, or build a precise part step by
+Knubbel is a free, open-source app for designing 3D parts. Drag shapes together for a quick print, or build a precise part step by
 step. There is no account and no cloud: your designs stay with you.
 
 ## Start simple, go as deep as you need
@@ -43,14 +43,14 @@ Both open the same design, and you can switch between them at any time.
 - **Change your mind.** Go back to any step, or name a number once and use it everywhere.
 - **Print or pass it on.** Export STEP, STL, 3MF, OBJ and GLB, and bring in STL, 3MF, OBJ and GLB.
 
-TinkerShape is young. Assemblies and drawings come next.
+Knubbel is young. Assemblies and drawings come next.
 
 ## Get it
 
-**Windows:** download `TinkerShape.exe` from [Releases](https://github.com/thmsklg/tinker-shape/releases) and double-click it. The file is
+**Windows:** download `Knubbel.exe` from [Releases](https://github.com/thmsklg/knubbel/releases) and double-click it. The file is
 not signed, so Windows may warn you the first time: choose **More info**, then **Run anyway**.
 
-**macOS and Linux:** install [Node.js](https://nodejs.org) 22.12 or newer, download `TinkerShape.zip` from the same page, unpack it and run
+**macOS and Linux:** install [Node.js](https://nodejs.org) 22.12 or newer, download `Knubbel.zip` from the same page, unpack it and run
 `./start.sh`. Then open http://localhost:8080.
 
 **On a server,** for all your devices: [with Docker, and a password if you like](docs/server.md).
@@ -59,15 +59,15 @@ Not sure where to begin? Open one of the [examples](examples) with the button at
 
 ## Contributing
 
-Ideas, bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to run TinkerShape from the source, and
+Ideas, bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to run Knubbel from the source, and
 [AGENTS.md](AGENTS.md) how the code fits together.
 
 ## Credits and licence
 
-TinkerShape is released under the [MIT licence](LICENSE). It started as a fork of
+Knubbel is released under the [MIT licence](LICENSE). It started as a fork of
 [Thinker CAD](https://github.com/DavidGitter/thinker-cad), whose projects (`.tcad.json`) it still opens, and it stands on
 [OpenCascade](https://dev.opencascade.org) through [occt-wasm](https://www.npmjs.com/package/occt-wasm) (the kernel is LGPL-2.1 with an
 exception), FreeCAD's PlaneGCS through [planegcs](https://www.npmjs.com/package/@salusoft89/planegcs) (LGPL-2.0 or later),
 [Manifold](https://github.com/elalish/manifold), [three.js](https://threejs.org) and [React](https://react.dev).
 
-TinkerShape is an independent project. It is not connected to or endorsed by Autodesk, the maker of Tinkercad, or PTC, the maker of Onshape.
+Knubbel is an independent project. It is not connected to or endorsed by Autodesk, the maker of Tinkercad, or PTC, the maker of Onshape.

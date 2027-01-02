@@ -1,4 +1,4 @@
-# Build from the repository root: docker build -f docker/Dockerfile -t tinker-shape .
+# Build from the repository root: docker build -f docker/Dockerfile -t knubbel .
 FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

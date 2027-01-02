@@ -51,7 +51,7 @@ const typeOf = (feature: Feature): string => {
 };
 
 /** What is being dragged in the list: a step, or the bar that says how far the design is shown. */
-const DRAG_TYPE = 'application/x-tinkershape-step';
+const DRAG_TYPE = 'application/x-knubbel-step';
 const BAR = 'bar';
 
 function menuFor(doc: Doc, feature: Feature, index: number, count: number): MenuItem[] {

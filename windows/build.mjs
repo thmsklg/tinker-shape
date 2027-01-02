@@ -1,4 +1,4 @@
-// Packs Node, the server and the built app into dist-windows/TinkerShape.exe. Run `npm run build:windows` on Windows.
+// Packs Node, the server and the built app into dist-windows/Knubbel.exe. Run `npm run build:windows` on Windows.
 import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
@@ -7,7 +7,7 @@ import { rolldown } from 'rolldown';
 
 const OUT = 'dist-windows';
 const APP = 'dist';
-const NAME = 'TinkerShape';
+const NAME = 'Knubbel';
 /** Node looks for the packed program under this name, and only if the marker in its own file is switched on. */
 const PROGRAM = 'NODE_SEA_BLOB';
 const MARKER = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:';
@@ -23,7 +23,7 @@ async function filesIn(folder) {
   return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
 }
 
-/** The licences of everything in the file: TinkerShape, its packages, and Node. */
+/** The licences of everything in the file: Knubbel, its packages, and Node. */
 async function licences() {
   const { dependencies } = JSON.parse(await readFile('package.json', 'utf8'));
   const texts = [[NAME, await readFile('LICENSE', 'utf8')]];

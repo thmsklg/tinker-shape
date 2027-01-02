@@ -22,7 +22,7 @@ const names = (page: Page) =>
 test('the design name is a heading that is changed in place, and the title bar follows it', async ({ page }) => {
   const name = page.getByLabel('Design name');
   const first = await name.inputValue();
-  await expect(page).toHaveTitle(`${first} – TinkerShape`);
+  await expect(page).toHaveTitle(`${first} – Knubbel`);
 
   // A click sets the text cursor and selects nothing, so typing adds to the name.
   await name.click();
@@ -30,7 +30,7 @@ test('the design name is a heading that is changed in place, and the title bar f
   await page.keyboard.press('End');
   await page.keyboard.type(' two');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveTitle(`${first} two – TinkerShape`);
+  await expect(page).toHaveTitle(`${first} two – Knubbel`);
 
   await name.fill('Something else');
   await page.keyboard.press('Escape');
@@ -40,7 +40,7 @@ test('the design name is a heading that is changed in place, and the title bar f
   await expect(name).toHaveValue(`${first} two`);
 
   await page.getByRole('button', HOME).click();
-  await expect(page).toHaveTitle('TinkerShape');
+  await expect(page).toHaveTitle('Knubbel');
 });
 
 test('the app starts compact, and another style that was chosen stays', async ({ page }) => {

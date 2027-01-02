@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-const APP_NAME = 'TinkerShape';
+const APP_NAME = 'Knubbel';
 
 /** Names the open design in the title bar or browser tab, and only the app once it is closed. */
 export function useWindowTitle(design?: string): void {

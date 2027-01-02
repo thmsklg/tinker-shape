@@ -1,10 +1,10 @@
-# TinkerShape on a server
+# Knubbel on a server
 
 Run it once, and use it from every device in your network. You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```sh
-git clone https://github.com/thmsklg/tinker-shape.git
-cd tinker-shape
+git clone https://github.com/thmsklg/knubbel.git
+cd knubbel
 docker compose -f docker/compose.yaml up -d --build
 ```
 
@@ -45,6 +45,6 @@ user id 1000 must be able to write to it.
 
 ## Without Docker
 
-`TinkerShape.zip` from [Releases](https://github.com/thmsklg/tinker-shape/releases) is the same server and only needs
+`Knubbel.zip` from [Releases](https://github.com/thmsklg/knubbel/releases) is the same server and only needs
 [Node.js](https://nodejs.org) 22.12 or newer. Set `PASSWORD` as an environment variable, and `HOST` to `0.0.0.0` to let other devices in,
 then start `start.sh`, or `start.cmd` on Windows.

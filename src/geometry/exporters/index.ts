@@ -37,7 +37,7 @@ function toSTL(objects: ExportObject[]): Uint8Array {
 }
 
 function toOBJ(objects: ExportObject[]): Uint8Array {
-  const lines = ['# TinkerShape, units: mm'];
+  const lines = ['# Knubbel, units: mm'];
   let base = 1;
   objects.forEach(({ name, positions, indices }, n) => {
     lines.push(`o ${name.replace(/\s+/g, '_')}_${n + 1}`);
@@ -146,7 +146,7 @@ function toGLB(objects: ExportObject[]): Uint8Array {
 
   const json = strToU8(
     JSON.stringify({
-      asset: { version: '2.0', generator: 'TinkerShape' },
+      asset: { version: '2.0', generator: 'Knubbel' },
       scene: 0,
       scenes: [{ nodes: objects.map((_, i) => i) }],
       nodes: objects.map((o, i) => ({ name: o.name, mesh: i })),

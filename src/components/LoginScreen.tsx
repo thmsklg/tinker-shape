@@ -20,7 +20,7 @@ function LoginScreen({ onDone }: { onDone(): void }) {
   return (
     <form className="ui-card" onSubmit={submit}>
       <img src="./icon.svg" alt="" />
-      <h1>TinkerShape</h1>
+      <h1>Knubbel</h1>
       <p className="hint">{location.host}</p>
       <label htmlFor="ts-password">Password</label>
       <input ref={field} id="ts-password" type="password" autoComplete="current-password" autoFocus />

@@ -2,7 +2,9 @@ import { isBody } from './features';
 import { isLegacy, migrateLegacy } from './legacy';
 import { emptyDoc, type Doc, type MeshAsset } from './types';
 
-const FORMAT = 'tinker-shape';
+const FORMAT = 'knubbel';
+/** What the app was called before. */
+const OLD_FORMAT = 'tinker-shape';
 /**
  * 2 added transforms, 3 sketches and extrusions, 4 everything else made from sketches, shells,
  * drafts, patterns and variables, 5 more ready-made shapes, such as threads and gears. Older files
@@ -38,8 +40,8 @@ export function deserialize(text: string): { name: string; doc: Doc } {
   const data = JSON.parse(text);
   const legacy = isLegacy(data);
   if (!legacy) {
-    if (data?.format !== FORMAT || !Array.isArray(data.features)) {
-      throw new Error('Not a TinkerShape project file');
+    if ((data?.format !== FORMAT && data?.format !== OLD_FORMAT) || !Array.isArray(data.features)) {
+      throw new Error('Not a Knubbel project file');
     }
     if (data.version > VERSION) throw new Error('This project was saved by a newer version');
   }

@@ -21,7 +21,7 @@ test('the server keeps designs and settings in files', async ({ page, browser, b
 
   const [file] = await readdir(`${DATA}/workspaces`);
   const saved = JSON.parse(await readFile(`${DATA}/workspaces/${file}`, 'utf8'));
-  expect([saved.format, saved.name, saved.features.length]).toEqual(['tinker-shape', 'On disk', 1]);
+  expect([saved.format, saved.name, saved.features.length]).toEqual(['knubbel', 'On disk', 1]);
   await expect
     .poll(async () => JSON.parse(await readFile(`${DATA}/settings.json`, 'utf8')).snap)
     .toBe(5);
@@ -44,7 +44,7 @@ test('the server keeps designs and settings in files', async ({ page, browser, b
 });
 
 test('the server refuses requests that could do harm', async ({ request }) => {
-  const workspace = { format: 'tinker-shape', id: 'abc' };
+  const workspace = { format: 'knubbel', id: 'abc' };
   const put = (path: string, data: string, type = 'application/json') =>
     request.put(path, { data, headers: { 'Content-Type': type } });
 
@@ -62,10 +62,10 @@ test.describe('a newer version', () => {
   const PREVIEW = '2027.0103.0';
   let asked: string[];
 
-  /** The server as TinkerShape.exe describes itself, and GitHub with two newer versions. */
+  /** The server as Knubbel.exe describes itself, and GitHub with two newer versions. */
   async function open(page: Page, about: object) {
     asked = [];
-    await page.route('**/api/health', (route) => route.fulfill({ json: { app: 'tinker-shape', ...about } }));
+    await page.route('**/api/health', (route) => route.fulfill({ json: { app: 'knubbel', ...about } }));
     // The tests share one server, so what is chosen and made here stays here.
     let settings = '{}';
     await page.route('**/api/settings', (route) => {
@@ -100,7 +100,7 @@ test.describe('a newer version', () => {
   test('is offered once after each start, until the user has had enough of it', async ({ page }) => {
     await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
     await open(page, { windowsApp: true });
-    await expect(offer(page)).toContainText(`TinkerShape ${NEWER} is out`);
+    await expect(offer(page)).toContainText(`Knubbel ${NEWER} is out`);
     await page.screenshot({ path: 'test-results/update.png' });
     const notes = page.waitForEvent('popup');
     await offer(page).getByRole('button', { name: 'What is new' }).click();
@@ -119,7 +119,7 @@ test.describe('a newer version', () => {
 
     await page.goto('/');
     await page.route('https://github.com/**', (route) => route.abort());
-    const download = page.waitForRequest(`https://github.com/thmsklg/tinker-shape/releases/download/v${NEWER}/TinkerShape.exe`);
+    const download = page.waitForRequest(`https://github.com/thmsklg/knubbel/releases/download/v${NEWER}/Knubbel.exe`);
     await offer(page).getByRole('button', { name: 'Download' }).click();
     await download;
 

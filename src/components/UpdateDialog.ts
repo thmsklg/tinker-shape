@@ -6,10 +6,10 @@ import { useLook } from '../state/lookStore';
 export async function showUpdate(version: string): Promise<void> {
   let skip: HTMLInputElement;
   const choice = await UI.openDialog({
-    title: `TinkerShape ${version} is out`,
+    title: `Knubbel ${version} is out`,
     html: `
       <div>You have ${VERSION}.</div>
-      <div>When the download is done, close TinkerShape and put the new file in the place of the old one. Your designs stay.</div>
+      <div>When the download is done, close Knubbel and put the new file in the place of the old one. Your designs stay.</div>
       <label class="check"><input type="checkbox" /> Do not ask again for this version</label>`,
     actions: [
       { label: 'What is new', value: 'notes' },
