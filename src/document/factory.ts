@@ -31,6 +31,9 @@ export const PRIMITIVES: Record<PrimitiveKind, { label: string; color: string; s
   gear: { label: 'Gear', color: '#c28f2c', size: [40, 40, 8] },
 };
 
+/** Of the Sketch extrusion shape and what is made with it. */
+export const SKETCH_SHAPE_COLOUR = '#30a46c';
+
 export function createPrimitive(kind: PrimitiveKind, position: Vec3 = [0, 0, 10]): Body {
   const { label, color, size } = PRIMITIVES[kind];
   const base = {

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { createExtrusion, createLoft, createRevolve, createSweep } from '../document/factory';
+import { createExtrusion, createLoft, createRevolve, createSweep, SKETCH_SHAPE_COLOUR } from '../document/factory';
 import { findBody, findSketch, madeFrom, parentOf, visibleBodies } from '../document/features';
 import { ungroup, withGroup } from '../document/operations';
 import { pathOf, profileOf } from '../document/sketch';
@@ -51,6 +51,15 @@ function outlineFor(tool: string): SketchFeature | undefined {
 export function extrudeSketch(): void {
   const sketch = outlineFor('Extrude');
   if (sketch) void add(createExtrusion(sketch.id, nextName('Extrude')));
+}
+
+/** Makes the part from what was drawn for the Sketch extrusion shape. The editor stays open if that is not possible. */
+export function finishShapeSketch(): void {
+  const sketch = openSketch();
+  if (!sketch) return;
+  const { problem } = profileOf(sketch);
+  if (problem) return say(`Nothing to make a shape from: ${problem}.`);
+  void add({ ...createExtrusion(sketch.id, nextName('Sketch extrusion')), color: SKETCH_SHAPE_COLOUR });
 }
 
 /** What an outline is most likely meant to be turned around: a construction line, else a free axis. */

@@ -47,7 +47,7 @@ export class BodyViews {
 
   get = (id: string): BodyView | undefined => this.views.get(id);
 
-  sync(doc: Doc, selection: string[]): void {
+  sync(doc: Doc, selection: string[], isFaded = false): void {
     const bodies = visibleBodies(doc);
     const present = new Set(bodies.map((b) => b.id));
     for (const id of [...this.views.keys()]) if (!present.has(id)) this.remove(id);
@@ -61,8 +61,8 @@ export class BodyViews {
       mesh.visible = !isPartHidden(body.id);
       mesh.position.set(...body.position);
       mesh.quaternion.copy(toQuaternion(body.rotation));
-      styleMaterial(mesh.material, body, shading);
-      styleLines(edges.material, outline.material, body, shading, selected.has(body.id));
+      styleMaterial(mesh.material, body, shading, isFaded);
+      styleLines(edges.material, outline.material, body, shading, selected.has(body.id), isFaded);
       mesh.renderOrder = shading === 'lines' ? COVERS_FIRST : 0;
 
       const recipe = recipeFor(doc, body.id);

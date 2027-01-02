@@ -77,7 +77,7 @@ export function finishSketch(): void {
   const sketch = openSketch();
   if (editor().mode !== 'sketch') return;
   useSketch.getState().use('pick');
-  editor().set({ mode: 'select', openFeature: undefined, workplane: before });
+  editor().set({ mode: 'select', openFeature: undefined, shapeSketch: undefined, workplane: before });
   if (sketch && !sketch.curves.length && !madeFrom(doc(), sketch.id).length) removeSketch(sketch.id);
 }
 
@@ -94,6 +94,23 @@ export function close(): void {
   finishSketch();
   editor().set({ mode: 'select' });
   editor().select([]);
+}
+
+/** Draws on a face for the Sketch extrusion shape that was dropped there. */
+export async function startShapeSketch(plane: Workplane | undefined): Promise<void> {
+  if (editor().mode === 'sketch') return notify('Finish the open sketch first.');
+  if (!plane) return notify('Drop Sketch extrusion onto a flat face of a shape.');
+  editor().set({ mode: 'select' });
+  await sketchOn(plane);
+  const sketch = openSketch();
+  if (sketch) editor().set({ shapeSketch: sketch.id });
+}
+
+/** Leaves the editor of the Sketch extrusion shape without making anything. */
+export function cancelShapeSketch(): void {
+  const sketch = openSketch();
+  finishSketch();
+  if (sketch && findSketch(doc(), sketch.id)) removeSketch(sketch.id);
 }
 
 const removeSketch = (id: string) =>

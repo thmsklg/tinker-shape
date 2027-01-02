@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { activeTool, addShape, pickEdge, pickFace, placeBodies } from '../app/actions';
 import { choosePlane, deselect, hasGrid, isPartHidden } from '../app/showing';
-import { openSketch, sketchOn, takeEdge } from '../app/sketching';
+import { openSketch, sketchOn, startShapeSketch, takeEdge } from '../app/sketching';
 import { findFeature, findSketch, madeFrom, visibleBodies } from '../document/features';
 import { onPlane, planeTurn, pointsOf } from '../document/sketch';
 import { clean, toQuaternion, toRotation } from '../document/transform';
@@ -31,6 +31,8 @@ import { ViewCube } from './ViewCube';
 import { UP, Workplane } from './Workplane';
 
 export const SHAPE_DRAG_TYPE = 'application/x-tinker-shape';
+/** What is dragged for the shape that is drawn first, on the face it is dropped on. */
+export const SKETCH_DRAG_TYPE = 'application/x-tinker-shape-sketch';
 
 /** How far the move arrows float above the body, clear of the height knob. */
 const GIZMO_LIFT_PX = 30;
@@ -197,7 +199,7 @@ export class SceneController implements ViewControls {
     this.listen(window, 'pointerup', this.onPointerUp);
     this.listen(window, 'pointercancel', this.cancelGesture);
     this.listen(host, 'dragover', (e: DragEvent) => {
-      if (e.dataTransfer?.types.includes(SHAPE_DRAG_TYPE)) e.preventDefault();
+      if ([SHAPE_DRAG_TYPE, SKETCH_DRAG_TYPE].some((type) => e.dataTransfer?.types.includes(type))) e.preventDefault();
     });
     this.listen(host, 'drop', this.onDrop);
 
@@ -359,14 +361,14 @@ export class SceneController implements ViewControls {
 
   private sync(): void {
     const { doc } = useDocument.getState();
-    const { selection, workplane, mode, snap } = useEditor.getState();
+    const { selection, workplane, mode, snap, shapeSketch } = useEditor.getState();
 
     const context = [doc, selection, mode];
     if (context.some((value, i) => value !== this.context[i])) this.values.close();
     this.context = context;
 
     // While edges are picked, only those are coloured.
-    this.bodies.sync(doc, mode === 'edges' ? [] : selection);
+    this.bodies.sync(doc, mode === 'edges' ? [] : selection, mode === 'sketch' && shapeSketch !== undefined);
     this.workplane.update(workplane, snap, mode === 'sketch' ? planeTurn(workplane) : undefined);
     this.workplane.object.visible = hasGrid();
     this.syncPlanes();
@@ -866,6 +868,12 @@ export class SceneController implements ViewControls {
   }
 
   private onDrop = (event: DragEvent): void => {
+    if (event.dataTransfer?.types.includes(SKETCH_DRAG_TYPE)) {
+      event.preventDefault();
+      const face = this.faceAt(this.aim(event));
+      void startShapeSketch(face && this.planeOf(face));
+      return;
+    }
     const kind = event.dataTransfer?.getData(SHAPE_DRAG_TYPE) as PrimitiveKind | undefined;
     if (!kind) return;
     event.preventDefault();
