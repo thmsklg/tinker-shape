@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { activeTool, addShape, pickEdge, pickFace, placeBodies } from '../app/actions';
+import { addsToSelection } from '../app/shortcuts';
 import { choosePlane, deselect, hasGrid, isPartHidden } from '../app/showing';
 import { openSketch, sketchOn, takeEdge } from '../app/sketching';
 import { findFeature, findSketch, madeFrom, visibleBodies } from '../document/features';
@@ -639,7 +640,7 @@ export class SceneController implements ViewControls {
       return;
     }
     const hit = this.bodies.hit(this.aim(event));
-    if (!hit && event.shiftKey && SELECTS_AREA.includes(mode)) {
+    if (!hit && addsToSelection(event) && SELECTS_AREA.includes(mode)) {
       this.orbit.enabled = false;
       this.gesture = { kind: 'area', x: event.clientX, y: event.clientY, from: this.pointIn(event) };
       return;
@@ -651,7 +652,7 @@ export class SceneController implements ViewControls {
 
     this.orbit.enabled = false;
     const id = hit.object.userData.id as string;
-    if (event.shiftKey) {
+    if (addsToSelection(event)) {
       toggle(id);
       return;
     }
@@ -860,7 +861,7 @@ export class SceneController implements ViewControls {
       default: {
         const chosen = PLANES.find((p) => p.name === this.planeAt(raycaster));
         if (chosen) choosePlane(chosen.plane);
-        else if (!event.shiftKey) deselect();
+        else if (!addsToSelection(event)) deselect();
       }
     }
   }

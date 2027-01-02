@@ -570,7 +570,7 @@ test('a ring turns in steps, by single degrees further out, and by a typed angle
   await expect(field(page, 'Z', 1)).toHaveValue('116');
 });
 
-test('Shift and a drag from empty space selects what the rectangle touches', async ({ page }) => {
+for (const key of ['Control', 'Shift']) test(`${key} and clicks or a drag from empty space select several shapes`, async ({ page }) => {
   for (const x of [-60, 0, 60]) {
     await shape(page, 'Box').click();
     await setField(page, 'X', x);
@@ -580,19 +580,33 @@ test('Shift and a drag from empty space selects what the rectangle touches', asy
   await expect(page.getByTestId('viewport')).toBeVisible();
   const drag = gizmoDrag(page);
 
-  // Without Shift it turns the view and selects nothing.
+  // Without the key it turns the view and selects nothing.
   await drag([-60, 120], [-50, 125]);
   await expect(inspector(page)).not.toContainText('shapes');
   await page.getByRole('button', { name: 'Top', exact: true }).click();
 
-  await page.keyboard.down('Shift');
+  await page.keyboard.down(key);
   await drag([-60, 120], [400, 0]);
   await expect(page.locator('aside').last().getByRole('heading', { name: '2 shapes' })).toBeVisible();
   await expect(page.locator('.ui-marquee')).toHaveCount(0);
   // It adds to what is selected.
   await drag([60, 120], [-400, 0]);
   await expect(page.locator('aside').last().getByRole('heading', { name: '3 shapes' })).toBeVisible();
-  await page.keyboard.up('Shift');
+  // A click takes one out and puts it back, in the view and in the list.
+  const view = (await page.getByTestId('viewport').boundingBox())!;
+  const middle = [view.x + view.width / 2, view.y + view.height / 2] as const;
+  for (const count of [2, 3]) {
+    await page.mouse.click(...middle);
+    await expect(page.locator('aside').last().getByRole('heading', { name: `${count} shapes` })).toBeVisible();
+  }
+  await page.keyboard.up(key);
+
+  await page.getByRole('radio', { name: 'Advanced' }).click();
+  const parts = page.getByTestId('parts').getByRole('button', { name: /^Box/ });
+  await parts.nth(0).click();
+  await expect(parts.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await parts.nth(1).click({ modifiers: [key as 'Control' | 'Shift'] });
+  for (const n of [0, 1]) await expect(parts.nth(n)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Advanced moves and turns a part with a transform that can be changed later', async ({ page }) => {

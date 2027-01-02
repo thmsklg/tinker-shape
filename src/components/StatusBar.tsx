@@ -10,7 +10,7 @@ const HINTS: Record<Exclude<Mode, 'sketch'>, string> = {
   workplane: 'Click a face to put the workplane there, or empty space to reset it.',
   ruler: 'Click two points to measure. Esc to finish.',
   mirror: 'Click an arrow to mirror the selection along that axis. Esc to finish.',
-  align: 'Select two or more shapes (Shift+click), then click a dot to line them up. Esc to finish.',
+  align: 'Select two or more shapes (Ctrl+click), then click a dot to line them up. Esc to finish.',
   edges: 'Click a shape, then its edges. Round or chamfer them on the right. Esc to finish.',
   plane: 'Click a flat face or a plane to draw on it, or empty space for the ground. Esc to cancel.',
   shell: 'Click a shape, then the faces to leave open. Esc to finish.',
