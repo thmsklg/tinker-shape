@@ -65,7 +65,7 @@ document  →  recipe  →  worker: Evaluator  →  triangles, normals, edges  �
 | `src/editor/` | The 3D view. `SceneController` handles the pointer; every kind of handle is its own class | all of the above |
 | `src/components/` | The interface around the view | all of the above |
 | `src/kit/` | Copies of app-kit. Never edit them here | nothing |
-| `docker/` | The server: `serve.mjs` does the work, `login.mjs` guards it with a password if one is set, `server.mjs` starts it in the image and the zip | nothing |
+| `docker/` | The server: `serve.mjs` does the work, `login.mjs` guards it with a password if one is set, `server.mjs` starts it in the image and the zip. Everything else for Docker is here too, and nothing of it in the root | nothing |
 | `windows/` | `Knubbel.exe`: Node, the server and the built app in one file, shown in an Edge window | `docker/serve.mjs` |
 | `examples/` | Designs to open and try; a test checks that they still work | |
 

@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   contents: write
+  packages: write # the Docker image
 
 jobs:
   stable:
@@ -36,6 +37,12 @@ jobs:
           if [ -n "$stable" ] && [ "$(printf '%s\n' "$stable" "$tag" | sort -V | tail -1)" = "$stable" ]; then echo "::error::$tag is older than the stable release $stable."; exit 1; fi
           echo "TAG=$tag" >> "$GITHUB_ENV"
           echo "STABLE=$stable" >> "$GITHUB_ENV"
+      - name: Make its Docker image the latest
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:${TAG#v}"
       - name: Make it stable
         # The notes list everything since the last stable release, not only since the last preview.
         run: |

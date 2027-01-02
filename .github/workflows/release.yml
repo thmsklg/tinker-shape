@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   contents: write
+  packages: write # the Docker image
 
 jobs:
   # Packs Node itself into the app, so it has to be built on Windows.
@@ -77,13 +78,9 @@ jobs:
       - run: npm run build
       - name: Pack the app, its server and the licences
         run: |
-          mkdir -p pack/Knubbel/licences
+          mkdir -p pack/Knubbel
           cp -r dist docker/serve.mjs docker/server.mjs docker/login.mjs release/. LICENSE pack/Knubbel/
-          for name in $(node -p "Object.keys(require('./package.json').dependencies).join(' ')"); do
-            mkdir -p "pack/Knubbel/licences/$name"
-            find "node_modules/$name" -maxdepth 1 -iname 'licen[sc]e*' -type f \
-              -exec cp {} "pack/Knubbel/licences/$name/" \;
-          done
+          sh scripts/licences.sh pack/Knubbel/licences
           chmod +x pack/Knubbel/start.sh
           cd pack
           zip -qr Knubbel.zip Knubbel
@@ -94,6 +91,21 @@ jobs:
       - name: Checksums
         working-directory: pack
         run: for file in Knubbel.exe Knubbel.zip; do sha256sum "$file" > "$file.sha256"; done
+      # Before the release, so that every release has its image. stable.yml calls one of them latest.
+      - name: Publish the Docker image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build . --file docker/Dockerfile --push \
+            --platform linux/amd64,linux/arm64 --build-arg VERSION="$VERSION" \
+            --label org.opencontainers.image.source="$SOURCE" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.licenses=MIT \
+            --tag "$IMAGE:$VERSION" --tag "$IMAGE:preview"
       - name: Publish the preview
         env:
           GH_TOKEN: ${{ github.token }}

@@ -2,28 +2,41 @@
 
 Run it once, and use it from every device in your network. You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
+In an empty folder, get the one file it needs, and start it:
+
 ```sh
-git clone https://github.com/thmsklg/knubbel.git
-cd knubbel
-docker compose -f docker/compose.yaml up -d --build
+curl -O https://raw.githubusercontent.com/thmsklg/knubbel/main/docker/compose.yaml
+docker compose up -d
 ```
 
-Then open http://localhost:8080. Until you set a password, only the computer it runs on can open it.
+Then open http://localhost:8080. Until you change the settings, only the computer it runs on can open it.
 
 ## Use it from other devices
 
-Create a file `docker/.env`, then run the last command again:
+Create a file called `.env` beside `compose.yaml`, then run `docker compose up -d` again:
 
 ```sh
 PASSWORD='a long one that you use nowhere else'
 ADDRESS=0.0.0.0
 ```
 
-`PASSWORD` turns the login on, and `ADDRESS` lets other devices in. Never set the address alone, or everyone in your network can read
-and delete your designs.
+Never set the address without a password, or everyone in your network can read and delete your designs.
 
-Everyone who has the password sees the same designs. A login lasts 30 days, and a new password ends all of them. To go back, delete the
-file and run the command again.
+Everyone who has the password sees the same designs. Do not change one design on two devices at the same time: the last one to save wins.
+A login lasts 30 days, and a new password ends all of them.
+
+### All settings
+
+They all go into `.env`, and none of them has to be there.
+
+| Setting | What it does | Without it |
+| --- | --- | --- |
+| `PASSWORD` | Turns the login on | Nobody is asked for a password |
+| `ADDRESS` | Who can reach it: `0.0.0.0` lets other devices in | Only this computer |
+| `PORT` | The number after the colon in the address | `8080` |
+| `DATA` | A folder for the designs, such as `./data` | Docker keeps them in the volume `tinker-shape-data` |
+
+Create the folder for `DATA` first; user id 1000 must be able to write to it. Designs that are already in the volume are not moved there.
 
 ### From the internet
 
@@ -34,14 +47,14 @@ Caddy, Traefik or nginx. It has to pass on `X-Forwarded-Proto`. If it runs on th
 
 | To | Run |
 | --- | --- |
-| Update | `git pull`, then `docker compose -f docker/compose.yaml up -d --build` |
-| See the logs | `docker compose -f docker/compose.yaml logs` |
-| Stop it, keeping your designs | `docker compose -f docker/compose.yaml down` |
+| Update | `docker compose pull`, then `docker compose up -d` |
+| See the logs | `docker compose logs` |
+| Stop it, keeping your designs | `docker compose down` |
 
-Designs and settings are files in the volume `tinker-shape-data`, and survive updates. Adding `-v` to `down` deletes them.
+Designs and settings survive updates. Adding `-v` to `down` deletes them.
 
-To keep them in a folder instead, replace `data:/data` in `docker/compose.yaml`, for example with `./data:/data`. Create the folder first;
-user id 1000 must be able to write to it.
+To try the newest changes before they are stable, write `preview` instead of `latest` in `compose.yaml`. Designs saved there may not open
+in the stable version until it has caught up.
 
 ## Without Docker
 

@@ -1,16 +1,17 @@
+# Knubbel on a server: docker compose up -d
+# Nothing has to be changed in here. Settings go into a file called .env beside it, see docs/server.md.
+name: knubbel
+
 services:
   knubbel:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-    image: knubbel
+    image: ghcr.io/thmsklg/knubbel:latest
     ports:
-      # Only reachable from this computer, unless docker/.env sets ADDRESS. Set a PASSWORD there too then.
-      - '${ADDRESS:-127.0.0.1}:8080:8080'
+      # Only this computer can reach it unless ADDRESS is set. Set a PASSWORD too then.
+      - '${ADDRESS:-127.0.0.1}:${PORT:-8080}:8080'
     environment:
       PASSWORD: ${PASSWORD:-}
     volumes:
-      - data:/data
+      - ${DATA:-data}:/data
     restart: unless-stopped
 
 volumes:

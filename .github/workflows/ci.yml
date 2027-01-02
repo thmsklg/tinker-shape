@@ -53,3 +53,30 @@ jobs:
       - run: npm ci
       - run: npm run build:windows
       - run: npm run test:windows
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PASSWORD: only for tests
+      # Another one than usual, to see that it is used.
+      PORT: 8090
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --file docker/Dockerfile --tag ghcr.io/thmsklg/knubbel .
+      - name: Start it as docs/server.md says, log in, and save something that outlives the container
+        run: |
+          compose() { docker compose --file docker/compose.yaml "$@"; }
+          site=http://127.0.0.1:$PORT/api
+          send() { curl --silent --show-error --fail --cookie cookies --cookie-jar cookies --header 'Content-Type: application/json' "$@"; }
+          trap 'compose logs' EXIT
+          compose up --detach --wait --pull never
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' $site/workspaces)" = 401
+          send --data "{\"password\":\"$PASSWORD\"}" $site/login
+          send --request PUT --data '{"format":"knubbel","id":"kept","features":[]}' $site/workspaces/kept
+          compose down
+          compose up --detach --wait --pull never
+          send $site/workspaces/kept | grep '"kept"'
