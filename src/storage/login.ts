@@ -17,11 +17,18 @@ export async function askHealth(): Promise<Health | undefined> {
   if (response.status >= 500) throw new Error(`the server answered ${response.status}`);
   const health: Health | undefined = await response.json().catch(() => undefined);
   if (health?.login) useLogin.setState({ hasLogin: true });
-  if (health?.windowsApp) useServer.setState({ isWindowsApp: true });
+  if (health?.windowsApp) stayConnected();
   return health;
 }
 
 export const useServer = create(() => ({ isWindowsApp: false }));
+
+/** Knubbel.exe ends once none of its windows is connected any more. */
+function stayConnected(): void {
+  if (useServer.getState().isWindowsApp) return;
+  useServer.setState({ isWindowsApp: true });
+  new EventSource('/api/window');
+}
 
 /** Whether the server has a login at all. */
 export const useLogin = create(() => ({ hasLogin: false }));

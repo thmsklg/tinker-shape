@@ -104,13 +104,18 @@ async function guard(request, response, path, login) {
   return false;
 }
 
-async function api(request, response, path, { workspaces, settings }, login, about) {
+async function api(request, response, path, { workspaces, settings }, { login, about, onWindow }) {
   const { method } = request;
   if (path === '/api/health' && method === 'GET') {
     const state = login && { login: login.isLoggedIn(request) ? 'done' : 'needed' };
     return send(response, 200, JSON.stringify({ app: 'knubbel', ...about, ...state }));
   }
   if (login && (await guard(request, response, path, login))) return;
+  if (path === '/api/window' && method === 'GET' && onWindow) {
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
+    response.flushHeaders();
+    return onWindow(response);
+  }
   if (path === '/api/settings') {
     if (method === 'GET') return send(response, 200, (await readOptional(settings)) ?? '{}');
     if (method === 'PUT') {
@@ -165,9 +170,10 @@ async function serveApp(request, response, path, readApp) {
  * Starts serving and resolves to the server once it listens.
  * `readApp` gives the content of a file of the built app by its name, such as `assets/index.js`, or undefined.
  * `about` is added to what the app is told about its server.
+ * `onWindow` gets a response that stays open for as long as a window of the app does.
  * With a `login` (see login.mjs), designs and settings are only for those who have the password.
  */
-export async function serve({ port, host, dataDir, readApp, login, about }) {
+export async function serve({ port, host, dataDir, readApp, login, about, onWindow }) {
   const files = { workspaces: join(dataDir, 'workspaces'), settings: join(dataDir, 'settings.json') };
   await mkdir(files.workspaces, { recursive: true });
 
@@ -179,7 +185,7 @@ export async function serve({ port, host, dataDir, readApp, login, about }) {
       } catch {
         throw new HttpError(400, 'Bad address');
       }
-      if (path.startsWith('/api/')) await api(request, response, path, files, login, about);
+      if (path.startsWith('/api/')) await api(request, response, path, files, { login, about, onWindow });
       else await serveApp(request, response, path, readApp);
     } catch (error) {
       if (!error.status) console.error(error);
