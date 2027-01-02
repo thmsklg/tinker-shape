@@ -1,5 +1,5 @@
 import { Box3, Quaternion, Vector3 } from 'three';
-import { sameEdge } from '../document/edges';
+import { sameEdge, sameFace } from '../document/edges';
 import { createDraft, createEdgeFeature, createPrimitive, createShell, createTransform, EDGE_STYLES } from '../document/factory';
 import {
   edgeFeatures, findBody, findFeature, isChange, parentOf, recipeFor, rootOf, visibleBodies,
@@ -340,8 +340,7 @@ export function roundPickedEdges(style: EdgeStyle): void {
 /** Adds a face to the picked ones, or takes it out again. */
 export function pickFace(face: FaceRef): void {
   const { pickedFaces } = editor();
-  const isSame = (other: FaceRef) => JSON.stringify(other) === JSON.stringify(face);
-  const others = pickedFaces.filter((f) => !isSame(f));
+  const others = pickedFaces.filter((f) => !sameFace(f, face));
   editor().set({ pickedFaces: others.length < pickedFaces.length ? others : [...pickedFaces, face] });
 }
 

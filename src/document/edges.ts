@@ -1,4 +1,4 @@
-import type { Body, EdgeRef } from './types';
+import type { Body, EdgeRef, FaceRef } from './types';
 
 /** Kept between two rounded edges, so neither runs into the other. */
 const CLEARANCE = 0.01;
@@ -48,3 +48,5 @@ export const maxEdgeAmount = (body: Body): number => Math.max(0, room(body) - CL
 const nameOf = ({ faces, at }: EdgeRef) => JSON.stringify([faces, at]);
 
 export const sameEdge = (a: EdgeRef, b: EdgeRef): boolean => nameOf(a) === nameOf(b);
+
+export const sameFace = (a: FaceRef, b: FaceRef): boolean => JSON.stringify(a) === JSON.stringify(b);

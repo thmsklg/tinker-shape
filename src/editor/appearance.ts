@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Body } from '../document/types';
 import type { BodyMesh } from '../geometry/evaluate';
-import type { Shading } from '../state/lookStore';
+import { SELECTION_TOKEN, type Shading } from '../state/lookStore';
 import { themeColour } from './colours';
 
 /** How bodies look, shared by the editor viewport and the workspace previews. */
@@ -64,7 +64,7 @@ export function styleMaterial(material: THREE.MeshStandardMaterial, body: Body, 
 
 /** The lines of a body: its edges, and the outline that only the style with nothing but lines needs. */
 export function styleLines(edges: THREE.LineBasicMaterial, outline: THREE.ShaderMaterial, body: Body, shading: Shading, isSelected: boolean, isFaded = false): void {
-  if (isSelected) edges.color.copy(themeColour('--accent'));
+  if (isSelected) edges.color.copy(themeColour(SELECTION_TOKEN));
   else if (shading === 'lines' && body.hole) edges.color.set(HOLE_COLOR);
   // On a surface the edges are darker than it. With less or nothing behind them they have to stand out from the page.
   else edges.color.copy(shading === 'lines' || shading === 'xray' ? themeColour('--text') : BLACK);

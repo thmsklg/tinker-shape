@@ -31,9 +31,11 @@ export function openSketch(): SketchFeature | undefined {
   return mode === 'sketch' && openFeature ? findSketch(doc(), openFeature) : undefined;
 }
 
-/** Starts a sketch on the plane in use, or first asks for one where there are faces to choose from. */
+/** Starts a sketch on the picked face or the plane in use, or first asks for one where there are faces to choose from. */
 export function startSketch(): void {
-  const { workplane, mode, set } = editor();
+  const { workplane, mode, set, view } = editor();
+  const face = view?.pickedPlane();
+  if (mode === 'select' && face) return void sketchOn(face);
   const isAsking = mode === 'plane';
   if (!isAsking && workplane === GROUND && visibleBodies(doc()).length) {
     return set({ mode: 'plane', selection: [], openFeature: undefined, pickedFaces: [] });

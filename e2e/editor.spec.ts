@@ -500,7 +500,7 @@ test('the look is chosen in the settings and kept', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Light' }).click();
-  await dialog.getByRole('button', { name: 'Violet' }).click();
+  await dialog.getByRole('button', { name: 'Violet', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();

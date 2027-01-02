@@ -193,3 +193,112 @@ test('edges clicked faster than they can be worked out all stay in the sketch', 
   await page.keyboard.press('Shift+E');
   await sizes(page, '20', '20', '20');
 });
+
+/** Clicks the top of the shape in the middle, seen from above, once the worker has delivered its faces. */
+async function clickFace(page: Page) {
+  const box = (await page.getByTestId('viewport').boundingBox())!;
+  await expect(async () => {
+    await nextFrame(page);
+    await page.mouse.move(box.x + box.width / 2 + 14, box.y + box.height / 2 + 15);
+    await page.mouse.click(box.x + box.width / 2 + 15, box.y + box.height / 2 + 15);
+    await expect(page.getByRole('status')).toHaveText(/^1 face selected/, { timeout: 200 });
+  }).toPass();
+}
+
+/** The colour of the view at this distance from its middle. */
+async function colourAt(page: Page, [x, y]: [number, number]): Promise<number[]> {
+  const box = (await page.getByTestId('viewport').boundingBox())!;
+  const clip = { x: box.x + box.width / 2 + x, y: box.y + box.height / 2 + y, width: 1, height: 1 };
+  const picture = (await page.screenshot({ clip })).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, picture);
+}
+
+test('click faces to select them, and use them in the tools', async ({ page }) => {
+  const status = page.getByRole('status');
+  await addBox(page);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Shift+5');
+  const box = (await page.getByTestId('viewport').boundingBox())!;
+  const at = async (x: number, y: number) => {
+    await nextFrame(page);
+    await page.mouse.move(box.x + box.width / 2 + x, box.y + box.height / 2 + y, { steps: 3 });
+  };
+  await clickFace(page);
+  // Yellow, without any knobs in the way.
+  const [red, , blue] = await colourAt(page, [30, 30]);
+  expect(red).toBeGreaterThan(blue + 60);
+  await expect(page.locator('.ts-knob:visible')).toHaveCount(0);
+
+  // From a corner, a second face of the same part joins it, and leaves again.
+  await page.keyboard.press('Shift+7');
+  await at(25, 25);
+  await page.keyboard.down('Control');
+  await page.mouse.click(box.x + box.width / 2 + 25, box.y + box.height / 2 + 25);
+  await expect(status).toHaveText(/^2 faces selected/);
+  await shot(page, 'faces-dark');
+  await page.mouse.click(box.x + box.width / 2 + 25, box.y + box.height / 2 + 25);
+  await page.keyboard.up('Control');
+  await expect(status).toHaveText(/^1 face selected/);
+
+  // Shell starts with the face that is selected.
+  await tool(page, /^Shell: /).click();
+  await expect(dialog(page)).toContainText('Open at 1 face');
+  await page.keyboard.press('Escape');
+
+  // A double click takes the whole part, which still has its knobs.
+  await page.mouse.dblclick(box.x + box.width / 2 + 25, box.y + box.height / 2 + 25);
+  await expect(status).not.toHaveText(/selected/);
+  await expect(page.locator('.ts-knob:visible').first()).toBeVisible();
+
+  // A sketch goes straight onto the selected face.
+  await page.keyboard.press('Escape');
+  await page.mouse.click(box.x + box.width / 2 + 25, box.y + box.height / 2 + 25);
+  await expect(status).toHaveText(/^1 face selected/);
+  await page.keyboard.press('Shift+S');
+  await expect(page.getByTestId('sketch-settings')).toBeVisible();
+});
+
+test('drag a part by one of its faces', async ({ page }) => {
+  await addBox(page);
+  await page.keyboard.press('Shift+5');
+  await clickFace(page);
+  const box = (await page.getByTestId('viewport').boundingBox())!;
+  const from = [box.x + box.width / 2 + 15, box.y + box.height / 2 + 15] as const;
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 60, from[1], { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('status')).not.toHaveText(/selected/);
+  await expect(page.locator('.ts-knob:visible').first()).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(features(page)).toContainText('Box');
+});
+
+test('the selection has a colour of its own, which is kept', async ({ page }) => {
+  await addBox(page);
+  await page.keyboard.press('Shift+5');
+  await clickFace(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Selection Blue' }).click();
+  await shot(page, 'selection-colour');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  const isBlue = async () => {
+    const [red, , blue] = await colourAt(page, [30, 30]);
+    return blue > red + 60;
+  };
+  await expect.poll(isBlue).toBe(true);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByLabel('Selection in any colour').fill('#ff0000');
+  await page.getByRole('button', { name: 'Blue', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  // The accent is blue now, and the selection is not.
+  await expect.poll(isBlue).toBe(false);
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByLabel('Selection in any colour')).toHaveValue('#ff0000');
+});

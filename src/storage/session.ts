@@ -50,6 +50,7 @@ export async function loadProject(id: string): Promise<boolean> {
   editor.set({
     selection: [],
     pickedEdges: [],
+    pickedFaces: [],
     problems: {},
     workplane: GROUND,
     visibility: {},

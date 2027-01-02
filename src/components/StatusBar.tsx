@@ -33,6 +33,9 @@ const SKETCH_HINTS: Record<SketchTool, string> = {
   dimension: 'Click a line or circle, then beside it; or click two things to measure between.',
 };
 
+const faceHint = (count: number) =>
+  count && `${count} face${count === 1 ? '' : 's'} selected. Ctrl+click adds more, a double click selects the whole part.`;
+
 const steps = (values: number[], unit: string) => [
   { value: 0, label: 'Off' },
   ...values.map((value) => ({ value, label: `${value}${unit}` })),
@@ -42,13 +45,13 @@ const ANGLE_STEPS = steps([1, 5, 15, 45, 90], '°');
 
 export function StatusBar() {
   const count = useDocument((s) => visibleBodies(s.doc).length);
-  const { snap, angleSnap, mode, message, problems, workplane, shapeSketch, set } = useEditor();
+  const { snap, angleSnap, mode, message, problems, workplane, shapeSketch, pickedFaces, set } = useEditor();
   const { advanced, sidebar, properties, variables } = useLook();
   const sketchTool = useSketch((s) => s.tool);
   // While drawing, what went wrong matters more than what to do next.
   const sketchHint = shapeSketch && sketchTool === 'pick'
     ? 'Click lines and points to pick them, or drag them.' : SKETCH_HINTS[sketchTool];
-  const hint = mode === 'sketch' ? message || sketchHint : HINTS[mode] || message;
+  const hint = mode === 'sketch' ? message || sketchHint : HINTS[mode] || message || faceHint(pickedFaces.length);
   // Basic has no design tree to show the red mark in, so problems are also named here.
   const [problem] = Object.values(problems);
 
