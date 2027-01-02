@@ -9,9 +9,10 @@ import { exporters, type ExportFormat, type ExportObject } from '../geometry/exp
 import { importMeshes } from '../geometry/importers';
 import { recipeAssets } from '../geometry/recipeAssets';
 import { weld } from '../geometry/weld';
-import { newProject, useDocument, wholeDoc } from '../state/documentStore';
+import { newProject, useDocument } from '../state/documentStore';
 import { useEditor } from '../state/editorStore';
 import { saveProject } from '../storage/projectDatabase';
+import { docToSave } from '../storage/session';
 import { guard, selectedBodies } from './actions';
 import { commit } from './commit';
 import { showWorkspace } from './routes';
@@ -71,7 +72,7 @@ export function exportAs(format: FileFormat) {
 }
 
 /** Downloads a workspace as a file that can be opened again here or elsewhere. */
-const currentProject = () => ({ name: useDocument.getState().name, doc: wholeDoc(useDocument.getState()) });
+const currentProject = () => ({ name: useDocument.getState().name, doc: docToSave() });
 
 export function saveProjectFile({ name, doc }: Pick<Project, 'name' | 'doc'> = currentProject()) {
   download(fileName(PROJECT_EXTENSION, name), serialize(name, doc));

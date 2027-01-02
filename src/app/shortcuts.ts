@@ -145,6 +145,7 @@ export const SHORTCUTS = {
     perpendicular: rule('Shift+L', 'Perpendicular', 'perpendicular'),
     equal: rule('E', 'Equal', 'equal'),
     tangent: rule('T', 'Tangent', 'tangent'),
+    create: { keys: ['Enter'], label: 'Make the shape from the outline', basic: true, run: finishShapeSketch },
     removePicked: { keys: ['Delete', 'Backspace'], label: 'Delete what is picked', run: () => removePicked() },
     stepBack: { keys: ['Escape'], label: 'End the line, then the tool', run: stepBack },
   },

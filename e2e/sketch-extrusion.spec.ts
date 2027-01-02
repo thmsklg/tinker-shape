@@ -54,3 +54,53 @@ test('undoing the start of the drawing closes the editor', async ({ page }) => {
   await expect(editor(page)).toBeHidden();
   await expect(page.getByRole('button', { name: 'Ruler (M)' }).or(page.getByRole('button', { name: /^Ruler/ }))).toBeVisible();
 });
+
+test('Enter makes the shape in Basic and in Advanced', async ({ page }) => {
+  for (const [look, objects] of [['Basic', 2], ['Advanced', 4]] as const) {
+    await page.getByRole('radio', { name: 'Basic' }).click();
+    await dropOnBox(page);
+    await page.getByRole('radio', { name: look }).click();
+    await click(page, ...triangle);
+    await expect(editor(page).getByRole('button', { name: 'Create' })).toBeEnabled();
+    await page.keyboard.press('Enter');
+    await expect(editor(page)).toBeHidden();
+    await expect(count(page)).toHaveText(`${objects} objects`);
+  }
+});
+
+test('an unfinished drawing is never saved, a finished one is', async ({ page }) => {
+  const sketches = page.locator('.ts-feature', { hasText: 'Sketch 1' });
+  const saved = () => expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
+  await dropOnBox(page);
+  await click(page, ...triangle);
+  await expect(editor(page).getByRole('button', { name: 'Create' })).toBeEnabled();
+  await saved();
+  await page.reload();
+  await expect(count(page)).toHaveText('1 object');
+  await page.getByRole('radio', { name: 'Advanced' }).click();
+  await expect(page.locator('.ts-feature', { hasText: 'Box' }).first()).toBeVisible();
+  await expect(sketches).toHaveCount(0);
+
+  await page.getByRole('radio', { name: 'Basic' }).click();
+  await page.getByRole('button', { name: 'Sketch extrusion' }).dragTo(page.getByTestId('viewport'));
+  await expect(editor(page)).toBeVisible();
+  await click(page, ...triangle);
+  await editor(page).getByRole('button', { name: 'Create' }).click();
+  await expect(count(page)).toHaveText('2 objects');
+  await saved();
+  await page.reload();
+  await expect(count(page)).toHaveText('2 objects');
+});
+
+test('a drawing that is kept as a sketch in Advanced is saved', async ({ page }) => {
+  await dropOnBox(page);
+  await click(page, ...triangle);
+  await page.getByRole('radio', { name: 'Advanced' }).click();
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
+  // Opening it from the list makes it an ordinary sketch.
+  await page.locator('.ts-feature', { hasText: 'Sketch 1' }).click();
+  await expect(editor(page)).toBeHidden();
+  await expect(page.getByTestId('save-state')).toHaveAccessibleName('Saved');
+  await page.reload();
+  await expect(page.locator('.ts-feature', { hasText: 'Sketch 1' })).toHaveCount(1);
+});
