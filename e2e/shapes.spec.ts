@@ -172,3 +172,24 @@ test('use edges of a part in a sketch, which then follow it', async ({ page }) =
   await sizes(page, '50', '20', '20');
   await expect(page.locator('.ts-problem')).toHaveCount(0);
 });
+
+test('edges clicked faster than they can be worked out all stay in the sketch', async ({ page }) => {
+  // Every question to the geometry worker takes as long as it would on a slow computer.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...message: unknown[]) {
+      setTimeout(() => Reflect.apply(post, this, message), 250);
+    };
+  });
+  await page.reload();
+  await addBox(page);
+  await page.keyboard.press('Escape');
+  await startSketch(page);
+  await page.keyboard.press('u');
+  // The edges of the part are only there once the pointer has been on it, and its shape has arrived.
+  await expect(page.getByTestId('viewport')).toHaveAttribute('aria-busy', 'false');
+  await click(page, [0, 0], [11.4, 0], [0, 11.4], [-11.4, 0], [0, -11.4]);
+  await expect(page.getByTestId('sketch-settings')).not.toContainText(/Choose a tool|no closed outline/);
+  await page.keyboard.press('Shift+E');
+  await sizes(page, '20', '20', '20');
+});

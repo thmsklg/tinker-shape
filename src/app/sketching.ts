@@ -136,21 +136,31 @@ export async function keep(
   return true;
 }
 
+/** The edge that was clicked last, and all before it. */
+let taking = Promise.resolve();
+
 /** Draws an edge of a part into the open sketch, which then follows it. */
-export async function takeEdge(body: string, edge: EdgeRef): Promise<void> {
-  const sketch = openSketch();
-  if (!sketch) return;
-  if (sketch.uses?.some((u) => u.body === body && sameEdge(u.edge, edge))) {
+export function takeEdge(body: string, edge: EdgeRef): Promise<void> {
+  const id = openSketch()?.id;
+  if (!id) return taking;
+  // Each one is added to what the one before has left, or edges clicked quickly would replace each other.
+  return (taking = taking.then(() => guard('Using the edge', () => drawEdge(id, body, edge))));
+}
+
+async function drawEdge(id: string, body: string, edge: EdgeRef): Promise<void> {
+  const before = findSketch(doc(), id);
+  // The sketch or the part may have been deleted since the click.
+  if (!before || !findBody(doc(), body)) return;
+  if (before.uses?.some((u) => u.body === body && sameEdge(u.edge, edge))) {
     return notify('That edge is in the sketch already.');
   }
-  await guard('Using the edge', async () => {
-    const { recipe, matrix } = seenFrom(doc(), sketch.id, body);
-    const shape = await measure.edge(recipe, edge, doc().assets);
-    if (!shape) throw new Error('only straight and round edges can be used');
-    const use = { curve: newId(), body, edge };
-    if (await keep(withEdge(openSketch() ?? sketch, use, flattened(shape, matrix)))) notify('');
-    else notify(CONFLICT);
-  });
+  const { recipe, matrix } = seenFrom(doc(), id, body);
+  const shape = await measure.edge(recipe, edge, doc().assets);
+  if (!shape) throw new Error('only straight and round edges can be used');
+  const sketch = findSketch(doc(), id);
+  if (!sketch) return;
+  if (await keep(withEdge(sketch, { curve: newId(), body, edge }, flattened(shape, matrix)))) notify('');
+  else notify(CONFLICT);
 }
 
 const CONFLICT = 'That contradicts the constraints and dimensions that are there already.';
