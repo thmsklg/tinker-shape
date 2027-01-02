@@ -6,7 +6,7 @@ import { useLook } from '../state/lookStore';
 import { useSketch, type SketchTool } from '../state/sketchStore';
 import type { Constraint } from '../sketch/rules';
 import * as actions from './actions';
-import { extrudeSketch, revolveSketch } from './making';
+import { extrudeSketch, finishShapeSketch, revolveSketch } from './making';
 import { deselect, hideSelection, isolateSelection, showAllParts, togglePlanes, toggleSketches } from './showing';
 import { constrain, finish, openSketch, removePicked, startSketch, stepBack, toggleConstruction } from './sketching';
 
@@ -90,7 +90,7 @@ export const SHORTCUTS = {
     duplicate: { keys: ['Ctrl+D'], label: 'Duplicate', run: actions.duplicate },
     remove: { keys: ['Delete', 'Backspace'], label: 'Delete', run: actions.deleteSelection },
     selectAll: { keys: ['Ctrl+A'], label: 'Select everything', run: actions.selectAll },
-    finish: { keys: ['Enter'], label: 'Apply what is picked, or close the dialog', advanced: true, inSketch: true, run: finish },
+    finish: { keys: ['Enter'], label: 'Apply what is picked, or close the dialog', advanced: true, inSketch: true, run: () => (editor().shapeSketch ? finishShapeSketch() : finish()) },
     deselect: {
       keys: ['Escape'],
       label: 'Leave the tool, then deselect',
@@ -145,8 +145,8 @@ export const SHORTCUTS = {
     perpendicular: rule('Shift+L', 'Perpendicular', 'perpendicular'),
     equal: rule('E', 'Equal', 'equal'),
     tangent: rule('T', 'Tangent', 'tangent'),
-    removePicked: { keys: ['Delete', 'Backspace'], label: 'Delete what is picked', advanced: true, run: () => removePicked() },
-    stepBack: { keys: ['Escape'], label: 'End the line, then the tool', advanced: true, run: stepBack },
+    removePicked: { keys: ['Delete', 'Backspace'], label: 'Delete what is picked', run: () => removePicked() },
+    stepBack: { keys: ['Escape'], label: 'End the line, then the tool', run: stepBack },
   },
   View: {
     fit: { keys: ['F'], label: 'Fit the design in the view', inSketch: true, run: () => view()?.setView('fit') },

@@ -15,6 +15,8 @@ import type { Projection } from './Projection';
 const SLOW_MS = 600;
 const SLOW_MESSAGE = 'Rebuilding the shape…';
 const EDGE_OPACITY = 0.35;
+/** Parts that are only there to draw against. */
+const FADED = { surface: 0.2, edges: 0.25 };
 
 export interface BodyView {
   id: string;
@@ -45,7 +47,7 @@ export class BodyViews {
 
   get = (id: string): BodyView | undefined => this.views.get(id);
 
-  sync(doc: Doc, selection: string[]): void {
+  sync(doc: Doc, selection: string[], isFaded = false): void {
     const bodies = visibleBodies(doc);
     const present = new Set(bodies.map((b) => b.id));
     for (const id of [...this.views.keys()]) if (!present.has(id)) this.remove(id);
@@ -59,10 +61,13 @@ export class BodyViews {
       mesh.visible = !isPartHidden(body.id);
       mesh.position.set(...body.position);
       mesh.quaternion.copy(toQuaternion(body.rotation));
+      const wasTransparent = mesh.material.transparent;
       styleMaterial(mesh.material, body);
+      if (isFaded) Object.assign(mesh.material, { transparent: true, opacity: FADED.surface, depthWrite: false });
+      if (mesh.material.transparent !== wasTransparent) mesh.material.needsUpdate = true;
       const isSelected = selected.has(body.id);
       edges.material.color.copy(isSelected ? colours.selected : colours.plain);
-      edges.material.opacity = isSelected ? 1 : EDGE_OPACITY;
+      edges.material.opacity = isFaded ? FADED.edges : isSelected ? 1 : EDGE_OPACITY;
 
       const recipe = recipeFor(doc, body.id);
       view.wanted = recipeKey(recipe);

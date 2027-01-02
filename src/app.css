@@ -232,6 +232,10 @@ button.ts-loose {
   gap: 4px;
   font-size: 12px;
 }
+/* A longer name gets a row of its own, or it would widen its column */
+.ts-shapes .ts-shape-wide {
+  grid-column: 1 / -1;
+}
 .ts-shapes svg {
   width: 24px;
   height: 24px;

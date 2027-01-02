@@ -42,6 +42,7 @@ group and its rounded corners move along. If a step no longer fits, it is marked
 - **Shapes:** box, cylinder, sphere, hemisphere, cone, pyramid, triangle, polygon, star, ring, torus and text, solid or as a hole.
 - **Threads, nuts and gears** that fit together: metric sizes from M3 to M20 or your own, and gears with straight or slanted teeth.
   Advanced keeps all ready-made shapes in one menu at the end of the toolbar.
+- **Sketch extrusion:** drag it onto a flat face of a shape, draw an outline with lines on the grid, and it becomes a shape of its own.
 - **Combine:** group, subtract, intersect, and ungroup again whenever you like.
 - **Sketches** in Advanced: lines, rectangles, circles and arcs, held together by constraints and dimensions. Trim, extend, offset, round
   a corner, or use the edges of a part. A sketch on a face stays on it, however the part changes.
@@ -146,6 +147,7 @@ Press **?** in the app for the whole list.
 | Click a side of the cube, Shift+1 to Shift+7 | Look from that side |
 | F, Z, Shift+Z | Fit the design in the view, zoom out, zoom in |
 | Click, Shift+click | Select a shape, several shapes |
+| Drag Sketch extrusion onto a flat face | Draw an outline there; **Create** makes the shape |
 | Shift+drag from empty space | Select every shape the rectangle touches |
 | Click empty space, Esc | Deselect |
 | T, R | Basic: show or hide the arrows, the rings. Advanced: transform the selected part with them |

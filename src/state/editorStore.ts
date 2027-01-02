@@ -63,6 +63,8 @@ interface EditorState {
    * In the sketch mode, the sketch that is being drawn.
    */
   openFeature?: string;
+  /** The open sketch, if it was started by dropping the Sketch extrusion shape and becomes a part when done. */
+  shapeSketch?: string;
   /** Which handles are on: the user's choice in Basic, the open transform's in Advanced. */
   tool?: Tool;
   mode: Mode;
