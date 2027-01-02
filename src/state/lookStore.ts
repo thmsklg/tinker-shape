@@ -18,6 +18,8 @@ export interface Look {
   grid: boolean;
   /** Whether the left panel is shown. */
   sidebar: boolean;
+  /** Whether Basic shows the properties on the right. */
+  properties: boolean;
   /** Whether Advanced shows the variable table on the right. */
   variables: boolean;
   /** The toolbars the user has arranged; the others are as they come. */
@@ -32,6 +34,7 @@ export const useLook = create<Look>()(() => ({
   advanced: false,
   grid: false,
   sidebar: true,
+  properties: true,
   variables: false,
   toolbars: {},
 }));

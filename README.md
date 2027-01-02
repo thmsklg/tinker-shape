@@ -172,6 +172,7 @@ Press **?** in the app for the whole list.
 | N | Look straight at the sketch or the selected plane, again from behind (Advanced) |
 | Enter | Apply what is picked, or close the dialog (Advanced) |
 | Ctrl+B | Show or hide the left panel |
+| Button at the right below the view | Show or hide the properties (Basic) |
 
 ## Contributing
 
