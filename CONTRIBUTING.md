@@ -50,6 +50,7 @@ Then open http://localhost:5173. Designs made there live in the browser's storag
 | `npm run test:e2e` | Browser tests; outside Windows first run `npx playwright install chromium` |
 | `npm run build` | Checks the types and builds into `dist/` |
 | `npm run pictures` | Takes the README's pictures again |
+| `docker build -f docker/Dockerfile -t ghcr.io/thmsklg/knubbel .` | Builds the Docker image, which `docker compose -f docker/compose.yaml up -d` then starts |
 
 ## Commits and pull requests
 
@@ -65,6 +66,8 @@ There are two kinds:
 - **Stable:** what most people should use. When a preview has proved itself, open **Actions > Make stable > Run workflow**. Leave the
   version empty for the newest preview. Nothing is built again: it becomes stable as it is, with notes on everything since the last
   stable release.
+
+Both come as files and as a Docker image, `ghcr.io/thmsklg/knubbel`: `preview` is the newest preview, `latest` the newest stable version.
 
 The name is the date (UTC), with two digits each for month and day, and a number for that day: `v<year>.<month and day>.<number>`.
 `v2027.0105.0` is the first release of 5 January 2027, and `v2026.1231.1` the second of

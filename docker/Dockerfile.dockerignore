@@ -6,6 +6,8 @@
 !vite.config.ts
 !src
 !public
+!LICENSE
+!scripts/licences.sh
 !docker/serve.mjs
 !docker/server.mjs
 !docker/login.mjs
