@@ -110,7 +110,10 @@ export async function startShapeSketch(plane: Workplane | undefined): Promise<vo
 export function cancelShapeSketch(): void {
   const sketch = openSketch();
   finishSketch();
-  if (sketch && findSketch(doc(), sketch.id)) removeSketch(sketch.id);
+  if (!sketch) return;
+  useDocument.getState().forget(sketch.id);
+  // Too much was drawn for the history to reach back to before it.
+  if (findSketch(doc(), sketch.id)) removeSketch(sketch.id);
 }
 
 const removeSketch = (id: string) =>
@@ -264,10 +267,14 @@ export function removePicked(ids = useSketch.getState().picked): void {
   void keep(without(sketch, ids));
 }
 
-/** Esc: first drops the shape being drawn, then the tool, then what is picked. */
+/**
+ * Esc: first drops the shape being drawn, then the tool, then what is picked. The drawing for the
+ * Sketch extrusion shape is left instead of its tool.
+ */
 export function stepBack(): void {
   const { clicks, tool, set, use } = useSketch.getState();
   if (clicks.length) set({ clicks: [] });
+  else if (editor().shapeSketch) cancelShapeSketch();
   else if (tool !== 'pick') use('pick');
   else set({ picked: [] });
 }

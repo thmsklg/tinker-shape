@@ -104,3 +104,38 @@ test('a drawing that is kept as a sketch in Advanced is saved', async ({ page })
   await page.reload();
   await expect(page.locator('.ts-feature', { hasText: 'Sketch 1' })).toHaveCount(1);
 });
+
+test('Esc ends the line, then leaves, and Undo brings nothing hidden back', async ({ page }) => {
+  await dropOnBox(page);
+  await click(page, [-5, -5], [5, -5]);
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toBeHidden();
+  await expect(count(page)).toHaveText('1 object');
+  await page.keyboard.press('Control+z');
+  await expect(count(page)).toHaveText('0 objects');
+  await page.keyboard.press('Control+y');
+  await page.getByRole('radio', { name: 'Advanced' }).click();
+  await expect(page.locator('.ts-feature', { hasText: 'Box' }).first()).toBeVisible();
+  await expect(page.locator('.ts-feature', { hasText: 'Sketch 1' })).toHaveCount(0);
+});
+
+test('Esc closes the list of grid sizes without leaving the drawing', async ({ page }) => {
+  await dropOnBox(page);
+  await editor(page).getByRole('button', { name: /Grid of the sketch/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(editor(page)).toBeVisible();
+});
+
+test('leaving for all designs in the middle of drawing keeps nothing of it', async ({ page }) => {
+  await dropOnBox(page);
+  await click(page, ...triangle);
+  await page.getByRole('button', { name: 'All designs' }).click();
+  await page.getByRole('button', { name: 'Open Untitled design' }).click();
+  await expect(count(page)).toHaveText('1 object');
+  await expect(editor(page)).toBeHidden();
+  await page.getByRole('radio', { name: 'Advanced' }).click();
+  await expect(page.locator('.ts-feature', { hasText: 'Box' }).first()).toBeVisible();
+  await expect(page.locator('.ts-feature', { hasText: 'Sketch 1' })).toHaveCount(0);
+});

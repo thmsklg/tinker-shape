@@ -147,7 +147,7 @@ export const SHORTCUTS = {
     tangent: rule('T', 'Tangent', 'tangent'),
     create: { keys: ['Enter'], label: 'Make the shape from the outline', basic: true, run: finishShapeSketch },
     removePicked: { keys: ['Delete', 'Backspace'], label: 'Delete what is picked', run: () => removePicked() },
-    stepBack: { keys: ['Escape'], label: 'End the line, then the tool', run: stepBack },
+    stepBack: { keys: ['Escape'], label: 'End the line, then the tool or the Sketch extrusion', run: stepBack },
   },
   View: {
     fit: { keys: ['F'], label: 'Fit the design in the view', inSketch: true, run: () => view()?.setView('fit') },
