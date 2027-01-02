@@ -39,6 +39,9 @@ try {
     return found;
   });
   page.setDefaultTimeout(PATIENCE_MS);
+  // Only the Windows app tells about updates.
+  const health = await page.evaluate(() => fetch('/api/health').then((answer) => answer.json()));
+  assert.equal(health.windowsApp, true);
   await page.getByRole('button', { name: /New design/ }).first().click();
   await page.locator('.ts-shapes').getByRole('button', { name: 'Box' }).click();
   await page.getByLabel('Design name').fill('From the app');

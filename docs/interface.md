@@ -36,6 +36,7 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | User menu | `components/UserMenu.tsx` | At the end of the top bar, only on a server with a password. Holds Log out. |
 | View cube | `editor/ViewCube.ts` | Turns with the camera. A click on a side looks from there. |
 | View menu | `components/ViewMenu.tsx`, `editor/appearance.ts` | The button with a small cube and an arrow, below the view cube, in Basic and Advanced. Isometric, perspective, and how shapes are drawn: shaded with or without edges, x-ray, only lines. The choice is kept with the look, never in a design, and exports and previews ignore it. In x-ray and lines, the lines are in the text colour. |
+| Update | `components/UpdateDialog.ts` | In `TinkerShape.exe` only. A dialog offers a newer version once after each start, on the start page, where nothing is being worked on. A tick in it is for not being asked about that version again. The settings have it too, and choose stable versions, previews as well, or none. |
 | Shape colours | `components/Inspector.tsx` | Colours of the user's own shapes, so not tokens. |
 
 The 3D view has no background of its own: the panel behind it shows through, so it follows every theme and style. Grid and lines

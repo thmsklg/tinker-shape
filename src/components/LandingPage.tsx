@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { saveProjectFile } from '../app/files';
 import { showWorkspace } from '../app/routes';
+import { useUpdate } from '../app/updates';
 import { visibleBodies } from '../document/features';
 import type { Project } from '../document/types';
 import { thumbnail } from '../editor/thumbnail';
@@ -10,6 +11,7 @@ import { deleteProject, listProjects, saveProject } from '../storage/projectData
 import { flush } from '../storage/session';
 import { showSettings } from './Settings';
 import { OpenButton } from './Toolbar';
+import { offerUpdate } from './UpdateDialog';
 import { UserMenu } from './UserMenu';
 
 function Preview({ project }: { project: Project }) {
@@ -83,6 +85,10 @@ export function LandingPage() {
   useEffect(() => {
     void refresh();
   }, []);
+
+  // Only here, where nothing is being worked on.
+  const isNews = useUpdate((s) => s.isNews);
+  useEffect(offerUpdate, [isNews]);
 
   const create = async () => {
     const project = newProject();

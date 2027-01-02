@@ -102,11 +102,11 @@ async function guard(request, response, path, login) {
   return false;
 }
 
-async function api(request, response, path, { workspaces, settings }, login) {
+async function api(request, response, path, { workspaces, settings }, login, about) {
   const { method } = request;
   if (path === '/api/health' && method === 'GET') {
     const state = login && { login: login.isLoggedIn(request) ? 'done' : 'needed' };
-    return send(response, 200, JSON.stringify({ app: 'tinker-shape', ...state }));
+    return send(response, 200, JSON.stringify({ app: 'tinker-shape', ...about, ...state }));
   }
   if (login && (await guard(request, response, path, login))) return;
   if (path === '/api/settings') {
@@ -162,9 +162,10 @@ async function serveApp(request, response, path, readApp) {
 /**
  * Starts serving and resolves to the server once it listens.
  * `readApp` gives the content of a file of the built app by its name, such as `assets/index.js`, or undefined.
+ * `about` is added to what the app is told about its server.
  * With a `login` (see login.mjs), designs and settings are only for those who have the password.
  */
-export async function serve({ port, host, dataDir, readApp, login }) {
+export async function serve({ port, host, dataDir, readApp, login, about }) {
   const files = { workspaces: join(dataDir, 'workspaces'), settings: join(dataDir, 'settings.json') };
   await mkdir(files.workspaces, { recursive: true });
 
@@ -176,7 +177,7 @@ export async function serve({ port, host, dataDir, readApp, login }) {
       } catch {
         throw new HttpError(400, 'Bad address');
       }
-      if (path.startsWith('/api/')) await api(request, response, path, files, login);
+      if (path.startsWith('/api/')) await api(request, response, path, files, login, about);
       else await serveApp(request, response, path, readApp);
     } catch (error) {
       if (!error.status) console.error(error);

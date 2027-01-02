@@ -4,6 +4,8 @@ import type { Bar, Layout } from './toolbars';
 
 /** How shapes are drawn in the 3D view: filled, see-through, or only their lines. */
 export type Shading = 'edges' | 'plain' | 'xray' | 'lines';
+/** Which new versions the Windows app tells about: those that have proved themselves, every one, or none. */
+export type Updates = 'stable' | 'preview' | 'off';
 
 /** How the app looks and how much of it is shown. */
 export interface Look {
@@ -28,6 +30,9 @@ export interface Look {
   properties: boolean;
   /** Whether Advanced shows the variable table on the right. */
   variables: boolean;
+  updates: Updates;
+  /** The new version that the user does not want to be told about again. */
+  skippedVersion?: string;
   /** The toolbars the user has arranged; the others are as they come. */
   toolbars: Partial<Record<Bar, Layout>>;
 }
@@ -44,5 +49,6 @@ export const useLook = create<Look>()(() => ({
   sidebar: true,
   properties: true,
   variables: false,
+  updates: 'stable',
   toolbars: {},
 }));
