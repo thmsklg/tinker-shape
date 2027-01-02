@@ -234,6 +234,10 @@ const isOffered = ({ advanced, basic }: Shortcut) => (useLook.getState().advance
 /** A tooltip that names the shortcut too, if it has one here: "Mirror (Shift+M)". */
 export const withKeys = (label: string, id: ShortcutId) => (BY_ID[id].basic && !isOffered(BY_ID[id]) ? label : `${label} (${keysFor(id)})`);
 
+/** Whether a click or drag adds to what is selected: with Ctrl (Cmd on a Mac) or Shift. */
+export const addsToSelection = (event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
+  event.ctrlKey || event.metaKey || event.shiftKey;
+
 /** The keys held down, written like `Shortcut.keys`. */
 export function keysOf(event: KeyboardEvent): string {
   // Many keyboards type [ with AltGr, which Windows reports as Ctrl+Alt.

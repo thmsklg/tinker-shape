@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { deleteChange, deleteSelection, GROUP_NAMES, moveFeature, openChange, rollBack } from '../app/actions';
+import { addsToSelection } from '../app/shortcuts';
 import { show } from '../app/showing';
 import { deleteSketch, editSketch } from '../app/sketching';
 import { EDGE_STYLES } from '../document/factory';
@@ -93,7 +94,7 @@ function FeatureRow({ feature, index, count, filter }: { feature: Feature; index
     const { select, toggle } = useEditor.getState();
     if (feature.kind === 'sketch') void editSketch(feature.id);
     else if (isChange(feature)) openChange(feature);
-    else if (event.shiftKey && !parentOf(doc, feature.id)) toggle(feature.id);
+    else if (addsToSelection(event) && !parentOf(doc, feature.id)) toggle(feature.id);
     // Parts of a group are changed one at a time.
     else select([feature.id]);
   };
@@ -237,7 +238,7 @@ function PartRow({ body, filter }: { body: Body; filter: string }) {
         }}
         onClick={(e) => {
           const { select, toggle } = useEditor.getState();
-          if (e.shiftKey) toggle(body.id);
+          if (addsToSelection(e)) toggle(body.id);
           else select([body.id]);
         }}
       >

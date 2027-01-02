@@ -9,7 +9,7 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Size knobs | `editor/SizeHandles.ts` | White dots, 14 px, 20 px to hit. Hidden while turning, like the sizes, where they would cover the rings. |
 | Sizes on the shape | `editor/SizeHandles.ts` | A click turns one into a field. Enter applies, Esc goes back, a click elsewhere applies. |
 | Edge picking | `editor/EdgePicker.ts` | Edges are thicker while they can be picked; the picked ones and the one under the pointer are in the accent. |
-| Selecting an area | `editor/SceneController.ts` | The kit's marquee, with Shift from empty space, as a plain drag turns the view. Adds every shape it touches to the selection. |
+| Selecting an area | `editor/SceneController.ts` | The kit's marquee, with Ctrl or Shift from empty space, as a plain drag turns the view. Adds every shape it touches to the selection. |
 | Mirror and align buttons | `editor/AxisButtons.ts` | Float around the selection, on the sides that face the camera. |
 | Feature list | `components/FeatureList.tsx` | Advanced only. The kit's sidebar rows, in the order the features were made, with the default geometry first. The parts have a pane of their own at the bottom. A feature that could not be applied is red, with a triangle. Rows can be dragged; a right click has the same and more as a menu. |
 | Default geometry | `components/DefaultGeometry.tsx`, `editor/DefaultPlanes.ts` | Advanced only. The origin and the Top, Front and Right planes, outlined in the view with their name in a corner. In the accent while selected or pointed at, in the list or in the view. A plane's edge and name can be clicked; to start a sketch, all of it. |
