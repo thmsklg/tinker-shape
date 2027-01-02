@@ -43,7 +43,7 @@ const ANGLE_STEPS = steps([1, 5, 15, 45, 90], '°');
 export function StatusBar() {
   const count = useDocument((s) => visibleBodies(s.doc).length);
   const { snap, angleSnap, mode, message, problems, workplane, shapeSketch, set } = useEditor();
-  const { advanced, sidebar, variables } = useLook();
+  const { advanced, sidebar, properties, variables } = useLook();
   const sketchTool = useSketch((s) => s.tool);
   // While drawing, what went wrong matters more than what to do next.
   const sketchHint = shapeSketch && sketchTool === 'pick'
@@ -72,6 +72,9 @@ export function StatusBar() {
         <Dropdown label="Snap grid" options={GRID_STEPS} value={snap} onChange={(v) => set({ snap: v })} />
         Angle
         <Dropdown label="Snap angle" options={ANGLE_STEPS} value={angleSnap} onChange={(v) => set({ angleSnap: v })} />
+        {!advanced && (
+          <IconButton icon="panelRight" label="Properties" on={properties} onClick={() => useLook.setState({ properties: !properties })} />
+        )}
         {advanced && (
           <IconButton icon="variable" label="Variable table" on={variables} onClick={() => useLook.setState({ variables: !variables })} />
         )}

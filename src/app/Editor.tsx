@@ -19,7 +19,7 @@ import { useWindowTitle } from './windowTitle';
 
 export function Editor({ id }: { id: string }) {
   const [loaded, setLoaded] = useState(false);
-  const { advanced, sidebar, variables } = useLook();
+  const { advanced, sidebar, properties, variables } = useLook();
   const name = useDocument((s) => s.name);
   useWindowTitle(loaded ? name : undefined);
   const hasSelection = useEditor((s) => s.selection.length > 0);
@@ -66,7 +66,7 @@ export function Editor({ id }: { id: string }) {
         </aside>
       )}
       <Viewport>{isDrawingShape ? <ShapeSketch /> : advanced && <FeatureDialog />}</Viewport>
-      {!advanced && (
+      {!advanced && properties && (
         <aside className="ui-side right ts-side" data-testid="inspector" aria-label="Properties">
           <div className="ui-fade ts-scroll">
             {hasSelection && <SelectionTitle />}

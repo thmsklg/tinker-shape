@@ -110,3 +110,16 @@ test('the variable table has types and descriptions, and is kept with the design
   await page.getByRole('radio', { name: 'Basic' }).click();
   await expect(page.getByTestId('variables')).toBeHidden();
 });
+
+test('the properties can be put away, and stay away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', NEW).click();
+  const panel = page.getByRole('complementary', { name: 'Properties' });
+  await page.getByRole('button', { name: 'Properties', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId('viewport')).toBeVisible();
+  await expect(panel).toBeHidden();
+  await page.getByRole('button', { name: 'Properties', exact: true }).click();
+  await expect(panel).toBeVisible();
+});
