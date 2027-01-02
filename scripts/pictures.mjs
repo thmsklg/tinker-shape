@@ -18,7 +18,7 @@ async function start(colorScheme) {
   await page.goto(`http://localhost:${PORT}`);
   const home = page.getByRole('button', { name: 'All designs' });
   for (const name of ['robot', 'bearing-bracket']) {
-    await page.locator('input[type=file]').first().setInputFiles(`examples/${name}.tshape.json`);
+    await page.locator('input[type=file]').first().setInputFiles(`examples/${name}.knubbel.json`);
     await page.getByTestId('viewport').waitFor();
     await home.click();
     // The editor has a file field too, which must be gone before the next file is opened.

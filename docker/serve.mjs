@@ -4,6 +4,8 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 
+/** The second is from before the app was renamed: a window that was open during the update still sends it. */
+const FORMATS = ['knubbel', 'tinker-shape'];
 const MAX_BODY = 200 * 1024 * 1024;
 /** Enough for a password; anyone can send one, so it must not fill the memory. */
 const MAX_LOGIN_BODY = 10 * 1024;
@@ -106,7 +108,7 @@ async function api(request, response, path, { workspaces, settings }, login, abo
   const { method } = request;
   if (path === '/api/health' && method === 'GET') {
     const state = login && { login: login.isLoggedIn(request) ? 'done' : 'needed' };
-    return send(response, 200, JSON.stringify({ app: 'tinker-shape', ...about, ...state }));
+    return send(response, 200, JSON.stringify({ app: 'knubbel', ...about, ...state }));
   }
   if (login && (await guard(request, response, path, login))) return;
   if (path === '/api/settings') {
@@ -129,7 +131,7 @@ async function api(request, response, path, { workspaces, settings }, login, abo
     }
     if (method === 'PUT') {
       const { text, data } = await readBody(request);
-      if (data?.format !== 'tinker-shape' || data.id !== id) {
+      if (!FORMATS.includes(data?.format) || data.id !== id) {
         throw new HttpError(400, 'Not a workspace');
       }
       await writeAtomic(file, text);

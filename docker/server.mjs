@@ -1,4 +1,4 @@
-// Runs TinkerShape as a server, in the Docker image and in the release for every system.
+// Runs Knubbel as a server, in the Docker image and in the release for every system.
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { createLogin } from './login.mjs';
@@ -24,7 +24,7 @@ async function readApp(name) {
 
 const login = PASSWORD ? await createLogin({ password: PASSWORD, dataDir: DATA_DIR }) : undefined;
 const server = await serve({ port: PORT, host: HOST, dataDir: DATA_DIR, readApp, login });
-console.log(`TinkerShape on port ${PORT}, data in ${DATA_DIR}, ${login ? 'with a password' : 'without a password'}`);
+console.log(`Knubbel on port ${PORT}, data in ${DATA_DIR}, ${login ? 'with a password' : 'without a password'}`);
 
 // As the container's first process, Node ignores these signals unless told to stop.
 for (const signal of ['SIGINT', 'SIGTERM']) {

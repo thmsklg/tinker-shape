@@ -1,4 +1,4 @@
-// Starts the built TinkerShape.exe without a visible window, makes a design, and checks that the app ends when it is closed.
+// Starts the built Knubbel.exe without a visible window, makes a design, and checks that the app ends when it is closed.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -23,7 +23,7 @@ async function eventually(attempt) {
 }
 
 await rm(DATA_DIR, { recursive: true, force: true });
-const app = spawn('dist-windows/TinkerShape.exe', {
+const app = spawn('dist-windows/Knubbel.exe', {
   env: {
     ...process.env,
     DATA_DIR,
@@ -60,7 +60,7 @@ try {
   await session.send('Browser.close').catch(() => {}); // It may be gone before it can answer.
   const late = new Promise((_, reject) => setTimeout(() => reject(new Error('The app is still running')), PATIENCE_MS).unref());
   assert.deepEqual(await Promise.race([ended, late]), [0, null]);
-  console.log('TinkerShape.exe works');
+  console.log('Knubbel.exe works');
 } catch (error) {
   spawn('taskkill', ['/pid', String(app.pid), '/t', '/f'], { windowsHide: true });
   throw error;

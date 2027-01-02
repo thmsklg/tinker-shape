@@ -96,6 +96,6 @@ describe('project files', () => {
   });
 
   it('rejects other JSON', () => {
-    expect(() => deserialize('{"hello":1}')).toThrow(/Not a TinkerShape/);
+    expect(() => deserialize('{"hello":1}')).toThrow(/Not a Knubbel/);
   });
 });

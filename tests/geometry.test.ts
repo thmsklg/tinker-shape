@@ -365,7 +365,7 @@ it('knows the true bounds of round shapes, also when turned', () => {
 });
 
 it.each(['bearing-bracket', 'robot'])('opens the example %s without problems', async (name) => {
-  const { doc } = deserialize(await readFile(`examples/${name}.tshape.json`, 'utf8'));
+  const { doc } = deserialize(await readFile(`examples/${name}.knubbel.json`, 'utf8'));
   for (const body of visibleBodies(doc)) {
     const mesh = evaluator.mesh(recipeFor(doc, body.id), doc.assets);
     expect(mesh.problems).toEqual([]);

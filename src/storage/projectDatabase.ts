@@ -20,7 +20,7 @@ let server = false;
 
 async function detect(): Promise<Store> {
   const health = await askHealth();
-  server = health?.app === 'tinker-shape';
+  server = health?.app === 'knubbel';
   if (server && health?.login === 'needed') await waitForLogin();
   return server ? serverStore : browserStore;
 }

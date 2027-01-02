@@ -31,9 +31,9 @@ import { ValueEditor } from './ValueEditor';
 import { ViewCube } from './ViewCube';
 import { UP, Workplane } from './Workplane';
 
-export const SHAPE_DRAG_TYPE = 'application/x-tinker-shape';
+export const SHAPE_DRAG_TYPE = 'application/x-knubbel';
 /** What is dragged for the shape that is drawn first, on the face it is dropped on. */
-export const SKETCH_DRAG_TYPE = 'application/x-tinker-shape-sketch';
+export const SKETCH_DRAG_TYPE = 'application/x-knubbel-sketch';
 
 /** How far the move arrows float above the body, clear of the height knob. */
 const GIZMO_LIFT_PX = 30;

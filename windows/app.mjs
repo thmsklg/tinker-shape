@@ -1,4 +1,4 @@
-// The Windows app: one file that serves TinkerShape to a window of its own, and ends when that window is closed.
+// The Windows app: one file that serves Knubbel to a window of its own, and ends when that window is closed.
 // build.mjs packs it together with Node and the built app.
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -10,7 +10,13 @@ import { serve } from '../docker/serve.mjs';
 
 const run = promisify(execFile);
 
-const DATA_DIR = process.env.DATA_DIR ?? join(process.env.LOCALAPPDATA, 'TinkerShape');
+/** The app's name before. Who already has designs there keeps that folder. */
+const OLD_NAME = 'TinkerShape';
+function dataDir() {
+  const [folder, old] = ['Knubbel', OLD_NAME].map((name) => join(process.env.LOCALAPPDATA, name));
+  return !existsSync(folder) && existsSync(old) ? old : folder;
+}
+const DATA_DIR = process.env.DATA_DIR ?? dataDir();
 /** Where the running app can be reached, for when it is started a second time. */
 const ADDRESS = join(DATA_DIR, 'address.txt');
 /** Browsers that can show a page as a window of its own. Windows comes with the first. */
@@ -34,7 +40,7 @@ async function findBrowser() {
       if (path) return path;
     }
   }
-  throw new Hint('TinkerShape needs Microsoft Edge or Google Chrome to show its window. Install one of them and try again.');
+  throw new Hint('Knubbel needs Microsoft Edge or Google Chrome to show its window. Install one of them and try again.');
 }
 
 /** Opens the window, and resolves once it and all others of the app are closed. */
@@ -63,13 +69,13 @@ async function runningAddress() {
   const answer = await fetch(`${address}/api/health`, { signal: AbortSignal.timeout(ANSWER_MS) })
     .then((response) => response.json())
     .catch(() => undefined);
-  return answer?.app === 'tinker-shape' ? address : undefined;
+  return answer?.app === 'knubbel' ? address : undefined;
 }
 
 function showError(error) {
-  const text = error instanceof Hint ? error.message : `TinkerShape could not start.\n\n${error.message}`;
+  const text = error instanceof Hint ? error.message : `Knubbel could not start.\n\n${error.message}`;
   const script =
-    "Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show($env:TEXT, 'TinkerShape')";
+    "Add-Type -AssemblyName System.Windows.Forms; [void][Windows.Forms.MessageBox]::Show($env:TEXT, 'Knubbel')";
   return run('powershell', ['-NoProfile', '-Command', script], { windowsHide: true, env: { ...process.env, TEXT: text } });
 }
 

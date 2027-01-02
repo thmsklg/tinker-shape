@@ -65,7 +65,7 @@ function SettingsForm() {
         </div>
         {isWindowsApp && (
           <>
-            <label title="Asks GitHub for new versions when TinkerShape starts. Preview has the newest changes, but they have been tried less.">
+            <label title="Asks GitHub for new versions when Knubbel starts. Preview has the newest changes, but they have been tried less.">
               Tell me about updates
             </label>
             <div>
@@ -76,7 +76,7 @@ function SettingsForm() {
       </div>
       <StylePicker value={style} skip={['rows']} onChange={(v) => useLook.setState({ style: v })} />
       <div className="ts-row">
-        <span className="hint">{VERSION ? `TinkerShape ${VERSION}` : 'TinkerShape, development build'}</span>
+        <span className="hint">{VERSION ? `Knubbel ${VERSION}` : 'Knubbel, development build'}</span>
         {version && <button className="small" onClick={() => void showUpdate(version)}>Get {version}</button>}
       </div>
     </>

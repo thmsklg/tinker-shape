@@ -17,7 +17,7 @@ export interface Tool {
   items?: MenuItem[];
 }
 
-const DRAG_TYPE = 'application/x-tinkershape-tool';
+const DRAG_TYPE = 'application/x-knubbel-tool';
 const nameOf = (tool: Tool) => tool.label.split(/:| \(/)[0];
 
 const ToolButton = ({ tool: { icon, label, on, disabled, run, items } }: { tool: Tool }) =>

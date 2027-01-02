@@ -18,7 +18,7 @@ import { showWorkspace } from './routes';
 
 /** Reading and writing files: project files, and models in other formats. */
 
-export const PROJECT_EXTENSION = '.tshape.json';
+export const PROJECT_EXTENSION = '.knubbel.json';
 const IMPORT_COLOR = '#9aa4b2';
 /** Bodies need some extent on every axis to be resizable (mm). */
 const MIN_SIZE = 0.001;

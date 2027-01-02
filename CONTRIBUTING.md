@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with TinkerShape. [AGENTS.md](AGENTS.md) explains how the code fits together and the rules it follows, for people
+Thanks for helping with Knubbel. [AGENTS.md](AGENTS.md) explains how the code fits together and the rules it follows, for people
 and for coding agents alike.
 
 ## Branches
@@ -34,8 +34,8 @@ Pictures for a pull request do not belong in the repository. Only the README's d
 You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```sh
-git clone https://github.com/thmsklg/tinker-shape.git
-cd tinker-shape
+git clone https://github.com/thmsklg/knubbel.git
+cd knubbel
 npm install
 npm run dev
 ```

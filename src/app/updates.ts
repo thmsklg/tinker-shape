@@ -5,7 +5,7 @@ import { useServer } from '../storage/login';
 /** Empty in a development build. */
 export const VERSION: string = import.meta.env.APP_VERSION;
 
-const REPO = 'thmsklg/tinker-shape';
+const REPO = 'thmsklg/knubbel';
 const RELEASES = `https://api.github.com/repos/${REPO}/releases`;
 /** More than enough to have the newest among them: GitHub lists the latest first, but does not promise it. */
 const RECENT = 10;
@@ -29,7 +29,7 @@ export function newest(releases: Release[], current: string): string | undefined
   return versions.reduce<string | undefined>((best, v) => (isNewer(v, best ?? current) ? v : best), undefined);
 }
 
-export const downloadOf = (version: string) => `https://github.com/${REPO}/releases/download/v${version}/TinkerShape.exe`;
+export const downloadOf = (version: string) => `https://github.com/${REPO}/releases/download/v${version}/Knubbel.exe`;
 export const notesOf = (version: string) => `https://github.com/${REPO}/releases/tag/v${version}`;
 
 interface Update {

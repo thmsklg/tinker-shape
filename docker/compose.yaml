@@ -1,9 +1,9 @@
 services:
-  tinker-shape:
+  knubbel:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: tinker-shape
+    image: knubbel
     ports:
       # Only reachable from this computer, unless docker/.env sets ADDRESS. Set a PASSWORD there too then.
       - '${ADDRESS:-127.0.0.1}:8080:8080'
@@ -15,4 +15,5 @@ services:
 
 volumes:
   data:
+    # The app's name before. Another one would leave the designs of older versions behind.
     name: tinker-shape-data
