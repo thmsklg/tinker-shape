@@ -1,11 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { showShortcuts } from '../app/shortcuts';
-import { VERSION } from '../app/updates';
+import { useUpdate, VERSION } from '../app/updates';
 import { Dropdown, Segmented, StylePicker, UI } from '../kit/react/kit';
 import type { ThemeMode } from '../kit/react/ui';
 import { useEditor } from '../state/editorStore';
 import { useLook, type Updates } from '../state/lookStore';
 import { useServer } from '../storage/login';
+import { showUpdate } from './UpdateDialog';
 
 const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'Windows' },
@@ -23,6 +24,7 @@ const SIZES = UI.SCALES.map((value) => ({ value, label: `${value}%` }));
 function SettingsForm() {
   const { theme, accent, style, scale, grid, updates } = useLook();
   const { isWindowsApp } = useServer();
+  const { version } = useUpdate();
   return (
     <>
       <div className="form">
@@ -73,7 +75,10 @@ function SettingsForm() {
         )}
       </div>
       <StylePicker value={style} skip={['rows']} onChange={(v) => useLook.setState({ style: v })} />
-      <span className="hint">{VERSION ? `TinkerShape ${VERSION}` : 'TinkerShape, development build'}</span>
+      <div className="ts-row">
+        <span className="hint">{VERSION ? `TinkerShape ${VERSION}` : 'TinkerShape, development build'}</span>
+        {version && <button className="small" onClick={() => void showUpdate(version)}>Get {version}</button>}
+      </div>
     </>
   );
 }

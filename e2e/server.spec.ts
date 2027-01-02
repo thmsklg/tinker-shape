@@ -63,14 +63,22 @@ test.describe('a newer version', () => {
   let asked: string[];
 
   /** The server as TinkerShape.exe describes itself, and GitHub with two newer versions. */
-  async function start(page: Page, about: object) {
+  async function open(page: Page, about: object) {
     asked = [];
     await page.route('**/api/health', (route) => route.fulfill({ json: { app: 'tinker-shape', ...about } }));
-    // The tests share one server, so the choice made here stays here.
+    // The tests share one server, so what is chosen and made here stays here.
     let settings = '{}';
     await page.route('**/api/settings', (route) => {
       if (route.request().method() === 'PUT') settings = route.request().postData()!;
       return route.fulfill({ contentType: 'application/json', body: settings });
+    });
+    const designs = new Map<string, string>();
+    await page.route(/\/api\/workspaces(\/|$)/, (route) => {
+      const id = new URL(route.request().url()).pathname.split('/')[3];
+      if (route.request().method() === 'PUT') designs.set(id, route.request().postData()!);
+      if (!id) return route.fulfill({ contentType: 'application/json', body: `[${[...designs.values()]}]` });
+      const body = designs.get(id);
+      return body ? route.fulfill({ contentType: 'application/json', body }) : route.fulfill({ status: 404 });
     });
     await page.route('https://api.github.com/**', (route) => {
       const url = route.request().url();
@@ -86,38 +94,63 @@ test.describe('a newer version', () => {
     await page.getByRole('radio', { name, exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   };
-  const notice = (page: Page) => page.getByText(/^TinkerShape .* is out/);
+  const offer = (page: Page) => page.getByRole('dialog').filter({ hasText: 'is out' });
+  const start = (page: Page) => expect(page.getByRole('heading', { name: 'Your designs' })).toBeVisible();
 
-  test('is shown in the Windows app, until it is skipped', async ({ page }) => {
-    await start(page, { windowsApp: true });
-    await expect(notice(page)).toContainText(NEWER);
+  test('is offered once after each start, until the user has had enough of it', async ({ page }) => {
+    await page.context().route('https://github.com/**', (route) => route.fulfill({ body: '' }));
+    await open(page, { windowsApp: true });
+    await expect(offer(page)).toContainText(`TinkerShape ${NEWER} is out`);
     await page.screenshot({ path: 'test-results/update.png' });
-    const download = page.waitForRequest(`https://github.com/thmsklg/tinker-shape/releases/download/v${NEWER}/TinkerShape.exe`);
+    const notes = page.waitForEvent('popup');
+    await offer(page).getByRole('button', { name: 'What is new' }).click();
+    await (await notes).close();
+    await offer(page).getByRole('button', { name: 'Not now' }).click();
+
+    // Not again while the app is open, but the settings have it.
+    await page.getByRole('button', { name: 'New design' }).click();
+    await page.getByRole('button', { name: 'All designs' }).click();
+    await start(page);
+    await expect(offer(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.screenshot({ path: 'test-results/update-settings.png' });
+    await page.getByRole('button', { name: `Get ${NEWER}` }).click();
+    await offer(page).getByRole('button', { name: 'Not now' }).click();
+
+    await page.goto('/');
     await page.route('https://github.com/**', (route) => route.abort());
-    await page.getByRole('button', { name: 'Download', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Download' }).click();
+    const download = page.waitForRequest(`https://github.com/thmsklg/tinker-shape/releases/download/v${NEWER}/TinkerShape.exe`);
+    await offer(page).getByRole('button', { name: 'Download' }).click();
     await download;
 
     await page.goto('/');
-    await page.getByRole('button', { name: 'Skip' }).click();
-    await expect(notice(page)).toHaveCount(0);
+    await offer(page).getByLabel('Do not ask again for this version').check();
+    await offer(page).getByRole('button', { name: 'Not now' }).click();
+    await page.goto('/');
+    await start(page);
+    await page.waitForLoadState('networkidle');
+    await expect(offer(page)).toHaveCount(0);
+
+    // The next one is offered again.
     await choose(page, 'Preview');
-    await expect(notice(page)).toContainText(PREVIEW);
+    await page.goto('/');
+    await expect(offer(page)).toContainText(PREVIEW);
   });
 
   test('is not asked for when the user does not want it', async ({ page }) => {
-    await start(page, { windowsApp: true });
+    await open(page, { windowsApp: true });
+    await offer(page).getByRole('button', { name: 'Not now' }).click();
     await choose(page, 'Off');
-    await expect(notice(page)).toHaveCount(0);
     asked = [];
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Your designs' })).toBeVisible();
+    await start(page);
     await page.waitForLoadState('networkidle');
     expect(asked).toEqual([]);
+    await expect(offer(page)).toHaveCount(0);
   });
 
   test('is never asked for by a server', async ({ page }) => {
-    await start(page, {});
+    await open(page, {});
     await page.waitForLoadState('networkidle');
     expect(asked).toEqual([]);
     await page.getByRole('button', { name: 'Settings' }).click();

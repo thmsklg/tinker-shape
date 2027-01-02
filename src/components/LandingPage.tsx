@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { saveProjectFile } from '../app/files';
 import { showWorkspace } from '../app/routes';
+import { useUpdate } from '../app/updates';
 import { visibleBodies } from '../document/features';
 import type { Project } from '../document/types';
 import { thumbnail } from '../editor/thumbnail';
@@ -10,7 +11,7 @@ import { deleteProject, listProjects, saveProject } from '../storage/projectData
 import { flush } from '../storage/session';
 import { showSettings } from './Settings';
 import { OpenButton } from './Toolbar';
-import { UpdateNotice } from './UpdateNotice';
+import { offerUpdate } from './UpdateDialog';
 import { UserMenu } from './UserMenu';
 
 function Preview({ project }: { project: Project }) {
@@ -85,6 +86,10 @@ export function LandingPage() {
     void refresh();
   }, []);
 
+  // Only here, where nothing is being worked on.
+  const isNews = useUpdate((s) => s.isNews);
+  useEffect(offerUpdate, [isNews]);
+
   const create = async () => {
     const project = newProject();
     await saveProject(project).then(() => showWorkspace(project.id), report);
@@ -117,7 +122,6 @@ export function LandingPage() {
       </header>
       <main className="ui-content">
         <div className="ui-fade ts-page">
-          <UpdateNotice />
           {error && <p role="alert" className="ts-problem">{error}</p>}
           {projects?.length === 0 && <p className="hint">No designs yet. Create one to start modelling.</p>}
           <ul className="ts-cards">

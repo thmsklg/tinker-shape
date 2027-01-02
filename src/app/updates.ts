@@ -32,19 +32,24 @@ export function newest(releases: Release[], current: string): string | undefined
 export const downloadOf = (version: string) => `https://github.com/${REPO}/releases/download/v${version}/TinkerShape.exe`;
 export const notesOf = (version: string) => `https://github.com/${REPO}/releases/tag/v${version}`;
 
-/** A newer version than this one, if there is one that the user wants to hear of. */
-export const useUpdate = create<{ version?: string }>(() => ({}));
+interface Update {
+  /** A newer version than this one, if there is one of the kind that the user wants to hear of. */
+  version?: string;
+  /** Found at the start, and the user has not been asked about it yet. */
+  isNews: boolean;
+}
+export const useUpdate = create<Update>(() => ({ isNews: false }));
 
-async function look(): Promise<void> {
+async function look(isStart: boolean): Promise<void> {
   const { updates } = useLook.getState();
-  useUpdate.setState({ version: undefined });
+  useUpdate.setState({ version: undefined, isNews: false });
   if (updates === 'off') return;
   // There is no latest one until the first stable version is out, which is answered with an error page.
   const response = await fetch(updates === 'preview' ? `${RELEASES}?per_page=${RECENT}` : `${RELEASES}/latest`);
   if (!response.ok) return;
   const found = newest([await response.json()].flat(), VERSION);
   // The choice may have changed while GitHub was answering.
-  if (useLook.getState().updates === updates) useUpdate.setState({ version: found });
+  if (useLook.getState().updates === updates) useUpdate.setState({ version: found, isNews: isStart });
 }
 
 /**
@@ -54,10 +59,10 @@ async function look(): Promise<void> {
 export function startUpdates(): void {
   if (!VERSION || !useServer.getState().isWindowsApp) return;
   // Without a connection there is nothing to say: the app works without one.
-  const lookQuietly = () => void look().catch(() => {});
-  lookQuietly();
+  const lookQuietly = (isStart: boolean) => void look(isStart).catch(() => {});
+  lookQuietly(true);
   useLook.subscribe((state, previous) => {
-    if (state.updates !== previous.updates) lookQuietly();
+    if (state.updates !== previous.updates) lookQuietly(false);
   });
 }
 

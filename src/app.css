@@ -142,14 +142,6 @@ button.ts-loose {
   width: clamp(320px, 36vw, 460px);
 }
 .ts-scroll,
-/* A newer version: one line above the designs */
-.ts-update {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin: 0 0 12px;
-}
 .ts-page {
   flex: 1;
   min-width: 0;
