@@ -5,6 +5,7 @@ import { activeTool, addShape, pickEdge, pickFace, placeBodies } from '../app/ac
 import { addsToSelection } from '../app/shortcuts';
 import { choosePlane, deselect, hasGrid, isPartHidden } from '../app/showing';
 import { openSketch, sketchOn, startShapeSketch, takeEdge } from '../app/sketching';
+import { sameFace } from '../document/edges';
 import { findFeature, findSketch, madeFrom, visibleBodies } from '../document/features';
 import { onPlane, planeTurn, pointsOf } from '../document/sketch';
 import { clean, toQuaternion, toRotation } from '../document/transform';
@@ -13,7 +14,7 @@ import { UI } from '../kit/react/kit';
 import { useDocument } from '../state/documentStore';
 import { GROUND, isShown, ORIGIN, PICKS_FACES, PLANES, useEditor, type Mode, type ViewControls, type ViewName, type Workplane as Placement } from '../state/editorStore';
 import { useSketch } from '../state/sketchStore';
-import { useLook } from '../state/lookStore';
+import { SELECTION_TOKEN, useLook } from '../state/lookStore';
 import { createLights, createRenderer, HOME_DIRECTION } from './appearance';
 import { areaBetween, type Point } from './area';
 import { AxisButtons } from './AxisButtons';
@@ -51,6 +52,15 @@ const SELECTS_AREA: Mode[] = ['select', 'mirror', 'align'];
 /** Whether a click takes an edge of a part into the open sketch. */
 const isTakingEdges = () => useEditor.getState().mode === 'sketch' && useSketch.getState().tool === 'edge';
 
+/**
+ * Whether a click selects the face under the pointer. Basic only knows whole shapes, and an open dialog is about
+ * the whole part too.
+ */
+function isSelectingFaces(): boolean {
+  const { mode, openFeature } = useEditor.getState();
+  return useLook.getState().advanced && mode === 'select' && openFeature === undefined;
+}
+
 /** A body as it was when a drag began. */
 interface Start {
   id: string;
@@ -65,6 +75,8 @@ type Gesture =
   | { kind: 'draw'; x: number; y: number; moved: boolean }
   | {
       kind: 'move';
+      /** The body that is held. */
+      id: string;
       x: number;
       y: number;
       plane: THREE.Plane;
@@ -198,6 +210,7 @@ export class SceneController implements ViewControls {
 
     this.listen(window, 'pointermove', this.onPointerMove);
     this.listen(window, 'pointerup', this.onPointerUp);
+    this.listen(this.canvas, 'dblclick', this.onDoubleClick);
     this.listen(window, 'pointercancel', this.cancelGesture);
     this.listen(host, 'dragover', (e: DragEvent) => {
       if ([SHAPE_DRAG_TYPE, SKETCH_DRAG_TYPE].some((type) => e.dataTransfer?.types.includes(type))) e.preventDefault();
@@ -296,11 +309,16 @@ export class SceneController implements ViewControls {
   lookStraight(): void {
     const { workplane, hovered, notify } = useEditor.getState();
     const pointedAt = PLANES.find((p) => p.name === hovered)?.plane;
-    const plane = openSketch()?.plane ?? pointedAt ?? (workplane === GROUND ? undefined : workplane);
-    if (!plane) return notify('Select a plane first, or open a sketch.');
+    const plane = openSketch()?.plane ?? pointedAt ?? this.pickedPlane() ?? (workplane === GROUND ? undefined : workplane);
+    if (!plane) return notify('Select a flat face or a plane first, or open a sketch.');
     const normal = this.normalOf(plane);
     const isThereAlready = this.camera.position.clone().sub(this.orbit.target).angleTo(normal) < 2 * POLE_GAP;
     this.lookAlong(isThereAlready ? normal.negate() : normal, this.bodies.roughBox());
+  }
+
+  pickedPlane(): Placement | undefined {
+    const [face, ...others] = this.pickedFaces();
+    return face && !others.length ? this.planeOf(face) : undefined;
   }
 
   private normalOf = (plane: Placement) => new THREE.Vector3(0, 0, 1).applyQuaternion(planeTurn(plane));
@@ -362,14 +380,14 @@ export class SceneController implements ViewControls {
 
   private sync(): void {
     const { doc } = useDocument.getState();
-    const { selection, workplane, mode, snap, shapeSketch } = useEditor.getState();
+    const { selection, workplane, mode, snap, shapeSketch, pickedFaces } = useEditor.getState();
 
     const context = [doc, selection, mode];
     if (context.some((value, i) => value !== this.context[i])) this.values.close();
     this.context = context;
 
-    // While edges are picked, only those are coloured.
-    this.bodies.sync(doc, mode === 'edges' ? [] : selection, mode === 'sketch' && shapeSketch !== undefined);
+    // While edges or faces are picked, only those are coloured.
+    this.bodies.sync(doc, mode === 'edges' || pickedFaces.length ? [] : selection, mode === 'sketch' && shapeSketch !== undefined);
     this.workplane.update(workplane, snap, mode === 'sketch' ? planeTurn(workplane) : undefined);
     this.workplane.object.visible = hasGrid();
     this.syncPlanes();
@@ -435,12 +453,23 @@ export class SceneController implements ViewControls {
 
   /** Colours the faces that are picked, and the one that would be. */
   private syncFaces(): void {
-    const { mode, selection, pickedFaces } = useEditor.getState();
-    if (!PICKS_FACES.includes(mode)) this.hoveredFace = undefined;
+    const { hoveredFace } = this;
+    const isCurrent = hoveredFace?.view.data?.exact?.faces.includes(hoveredFace.area);
+    if (!isCurrent || !(PICKS_FACES.includes(useEditor.getState().mode) || isSelectingFaces())) this.hoveredFace = undefined;
+    this.faces.show(this.pickedFaces(), this.hoveredFace);
+  }
+
+  private pickedFaces(): MarkedFace[] {
+    const { selection, pickedFaces } = useEditor.getState();
     const view = pickedFaces.length ? this.bodies.get(selection[0]) : undefined;
-    const isPicked = (ref: object) => pickedFaces.some((f) => JSON.stringify(f) === JSON.stringify(ref));
-    const picked = view?.data?.exact?.faces.filter((area) => isPicked(area.ref)).map((area) => ({ view, area })) ?? [];
-    this.faces.show([...picked, ...(this.hoveredFace ? [this.hoveredFace] : [])]);
+    return view?.data?.exact?.faces.filter(({ ref }) => pickedFaces.some((f) => sameFace(f, ref))).map((area) => ({ view, area })) ?? [];
+  }
+
+  /** Lights up the face that a click would pick. */
+  private hoverFace(face?: MarkedFace): void {
+    if (face?.area === this.hoveredFace?.area && face?.view === this.hoveredFace?.view) return;
+    this.hoveredFace = face;
+    this.syncFaces();
   }
 
   /** The face of a part under the pointer. Imported models have none. */
@@ -478,11 +507,11 @@ export class SceneController implements ViewControls {
 
   /** The one selected body, whose dimensions are shown. */
   private sizeTarget() {
-    const { selection, mode, openFeature } = useEditor.getState();
+    const { selection, mode, openFeature, pickedFaces } = useEditor.getState();
     const { doc } = useDocument.getState();
     const isOpen = openFeature !== undefined && findFeature(doc, openFeature) !== undefined;
     // While turning, the sizes and knobs would sit on top of the rings.
-    if (isOpen || mode !== 'select' || selection.length !== 1 || activeTool() === 'rotate') return null;
+    if (isOpen || pickedFaces.length || mode !== 'select' || selection.length !== 1 || activeTool() === 'rotate') return null;
     const body = visibleBodies(doc).find((b) => b.id === selection[0]);
     const view = body && this.bodies.get(body.id);
     return body && view && !isPartHidden(body.id) ? { body, view } : null;
@@ -511,7 +540,7 @@ export class SceneController implements ViewControls {
       return;
     }
     this.pivot.position.copy(this.turning(starts).centre);
-    this.gizmo.setColors(...AXIS_COLOURS, themeColour('--accent'));
+    this.gizmo.setColors(...AXIS_COLOURS, themeColour(SELECTION_TOKEN));
     this.gizmo.attach(this.pivot);
   }
 
@@ -624,7 +653,7 @@ export class SceneController implements ViewControls {
   private onPointerDown = (event: PointerEvent): void => {
     this.values.commit();
     if (event.button !== 0 || this.gizmo.axis) return;
-    const { mode, selection, toggle, select, workplane } = useEditor.getState();
+    const { mode, selection, pickedFaces, toggle, select, workplane } = useEditor.getState();
     if (mode === 'sketch') {
       const isHeld = this.sketches.press(this.aim(event).ray);
       this.orbit.enabled = !isHeld;
@@ -654,13 +683,18 @@ export class SceneController implements ViewControls {
 
     this.orbit.enabled = false;
     const id = hit.object.userData.id as string;
+    const face = isSelectingFaces() ? this.faceAt(this.raycaster) : undefined;
     if (addsToSelection(event)) {
-      toggle(id);
+      const isOnSamePart = pickedFaces.length > 0 && selection[0] === id;
+      if (face && isOnSamePart) pickFace(face.area.ref);
+      else toggle(id);
+      if (isOnSamePart && !useEditor.getState().pickedFaces.length) select([]);
       return;
     }
-    if (!selection.includes(id)) select([id]);
+    if (!selection.includes(id)) this.selectFace(id);
     this.gesture = {
       kind: 'move',
+      id,
       x: event.clientX,
       y: event.clientY,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(
@@ -671,6 +705,18 @@ export class SceneController implements ViewControls {
       starts: this.starts(),
       moved: false,
     };
+  };
+
+  /** Selects a part by the face under the pointer, or all of it where there are no faces to pick. */
+  private selectFace(id: string): void {
+    useEditor.getState().select([id]);
+    const face = isSelectingFaces() ? this.faceAt(this.raycaster) : undefined;
+    if (face) pickFace(face.area.ref);
+  }
+
+  private onDoubleClick = (event: MouseEvent): void => {
+    const hit = isSelectingFaces() && !event.ctrlKey && this.bodies.hit(this.raycaster);
+    if (hit) useEditor.getState().select([hit.object.userData.id as string]);
   };
 
   /** Where the pointer is in the view, kept inside it. */
@@ -719,9 +765,10 @@ export class SceneController implements ViewControls {
     if (!gesture && event.target === this.canvas && PICKS_FACES.includes(useEditor.getState().mode)) {
       const face = this.faceAt(this.aim(event));
       const isUsable = face && (useEditor.getState().mode !== 'plane' || face.area.flat);
-      this.hoveredFace = isUsable ? face : undefined;
+      this.hoverFace(isUsable ? face : undefined);
       this.canvas.style.cursor = isUsable ? 'pointer' : '';
-      this.syncFaces();
+    } else if (!gesture && isSelectingFaces()) {
+      this.hoverFace(event.target === this.canvas && !this.gizmo.axis ? this.faceAt(this.aim(event)) : undefined);
     }
     if (!gesture && event.target === this.canvas && useEditor.getState().mode === 'edges') {
       const raycaster = this.aim(event);
@@ -745,7 +792,10 @@ export class SceneController implements ViewControls {
     if (gesture?.kind !== 'move') return;
     const travelled = Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y);
     if (!gesture.moved && travelled < DRAG_THRESHOLD_PX) return;
+    // It is the whole part that moves.
+    if (!gesture.moved && useEditor.getState().pickedFaces.length) useEditor.getState().set({ pickedFaces: [] });
     gesture.moved = true;
+    this.hoverFace();
     const delta = this.dragDelta(event, gesture);
     if (!delta) return;
     for (const { id, position } of gesture.starts) {
@@ -785,6 +835,10 @@ export class SceneController implements ViewControls {
     }
 
     if (gesture.kind === 'move') {
+      if (!gesture.moved && isSelectingFaces()) {
+        this.aim(event);
+        this.selectFace(gesture.id);
+      }
       const delta = gesture.moved ? this.dragDelta(event, gesture) : null;
       if (!delta?.lengthSq()) {
         this.sync();

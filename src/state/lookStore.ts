@@ -11,6 +11,8 @@ export type Updates = 'stable' | 'preview' | 'off';
 export interface Look {
   theme: ThemeMode;
   accent: string;
+  /** The colour of what is selected or pointed at in the 3D view, apart from the accent so that it can stand out from the parts. */
+  selectionColour: string;
   style?: StyleChoice;
   /** Size of the whole app in percent. */
   scale: number;
@@ -37,9 +39,16 @@ export interface Look {
   toolbars: Partial<Record<Bar, Layout>>;
 }
 
+/** Holds the colour of what is selected or pointed at, which the user chooses in the settings, for the 3D view. */
+export const SELECTION_TOKEN = '--ts-selection';
+
+/** A yellow that few parts have. */
+const SELECTION_COLOUR = '#f2b33d';
+
 export const useLook = create<Look>()(() => ({
   theme: 'system',
   accent: 'green',
+  selectionColour: SELECTION_COLOUR,
   style: { style: 'compact', parts: {} },
   scale: 100,
   advanced: false,

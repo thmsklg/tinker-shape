@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { planeTurn } from '../document/sketch';
 import { PLANES } from '../state/editorStore';
+import { SELECTION_TOKEN } from '../state/lookStore';
 import { themeColour } from './colours';
 import type { Projection } from './Projection';
 
@@ -60,7 +61,7 @@ export class DefaultPlanes {
   update({ shown, marked, isOriginShown, isOriginMarked, around }: PlanesLook): void {
     const reach = around.isEmpty() ? 0 : Math.max(...[...around.min.toArray(), ...around.max.toArray()].map(Math.abs));
     const half = Math.max(SMALLEST_HALF, Math.ceil((reach * MARGIN) / SIZE_STEP) * SIZE_STEP);
-    const colours = { plain: themeColour('--text'), marked: themeColour('--accent') };
+    const colours = { plain: themeColour('--text'), marked: themeColour(SELECTION_TOKEN) };
     const wanted = JSON.stringify([shown, marked, isOriginShown, isOriginMarked, half, colours]);
     if (wanted === this.drawn) return;
     this.drawn = wanted;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clean } from '../document/transform';
+import { SELECTION_TOKEN } from '../state/lookStore';
 import { AXIS_COLOURS, themeColour } from './colours';
 import { Projection } from './Projection';
 import type { ValueEditor } from './ValueEditor';
@@ -148,7 +149,7 @@ export class RotationRings {
     for (const { axis, fine, group, material, handle } of this.rings) {
       group.visible = held ? axis === held.axis : !fine && !this.isEdgeOn(axis);
       const isInUse = held ? fine === held.fine : axis === this.hovered;
-      if (isInUse) material.color.copy(themeColour('--accent'));
+      if (isInUse) material.color.copy(themeColour(SELECTION_TOKEN));
       else material.color.set(AXIS_COLOURS[axis]);
       material.opacity = held && !isInUse ? 0.4 : 1;
       handle.visible = !held || isInUse;

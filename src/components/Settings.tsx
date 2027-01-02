@@ -22,7 +22,7 @@ const UPDATES: { value: Updates; label: string }[] = [
 const SIZES = UI.SCALES.map((value) => ({ value, label: `${value}%` }));
 
 function SettingsForm() {
-  const { theme, accent, style, scale, grid, updates } = useLook();
+  const { theme, accent, selectionColour, style, scale, grid, updates } = useLook();
   const { isWindowsApp } = useServer();
   const { version } = useUpdate();
   return (
@@ -46,6 +46,29 @@ function SettingsForm() {
               onClick={() => useLook.setState({ accent: name })}
             />
           ))}
+        </div>
+        <label title="What is selected or pointed at in the 3D view">Selection colour</label>
+        <div className="swatches">
+          {UI.ACCENTS.map(({ name, label = name, dark }) => (
+            <button
+              key={name}
+              type="button"
+              className={selectionColour === dark ? 'swatch on' : 'swatch'}
+              style={{ '--c': dark } as React.CSSProperties}
+              title={label}
+              aria-label={`Selection ${label}`}
+              aria-pressed={selectionColour === dark}
+              onClick={() => useLook.setState({ selectionColour: dark })}
+            />
+          ))}
+          <label className={UI.ACCENTS.some(({ dark }) => dark === selectionColour) ? 'swatch custom' : 'swatch custom on'} title="Any colour">
+            <input
+              aria-label="Selection in any colour"
+              type="color"
+              value={selectionColour}
+              onChange={(e) => useLook.setState({ selectionColour: e.target.value })}
+            />
+          </label>
         </div>
         <label>Size</label>
         <div>

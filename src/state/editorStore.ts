@@ -31,6 +31,8 @@ export interface ViewControls {
   setView(name: ViewName): void;
   /** Looks straight at a sketch. */
   face(sketch: SketchFeature): void;
+  /** The plane of the picked face, if it is one and flat. */
+  pickedPlane(): Workplane | undefined;
   /** Looks straight at the open sketch, or the plane that is selected or pointed at; from behind if it does already. */
   lookStraight(): void;
   /** Turns the design, in degrees. */
@@ -123,7 +125,13 @@ export const useEditor = create<EditorState>()((set) => ({
         : [...s.selection, id],
     })),
   switchMode: (mode) =>
-    set((s) => ({ mode: s.mode === mode ? 'select' : mode, pickedEdges: [], pickedFaces: [], openFeature: undefined })),
+    set((s) => ({
+      mode: s.mode === mode ? 'select' : mode,
+      pickedEdges: [],
+      // Faces can be picked before the tool that they are for.
+      pickedFaces: s.mode === 'select' && PICKS_FACES.includes(mode) ? s.pickedFaces : [],
+      openFeature: undefined,
+    })),
   set: (patch) => set(patch),
   notify: (message) => set({ message }),
 }));

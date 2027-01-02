@@ -12,6 +12,7 @@ import { cornerRadius, extended, isCorner, offset, offsetTo, rounded, trimmed } 
 import type { Drag } from '../sketch/solver';
 import { useEditor } from '../state/editorStore';
 import { isEditTool, useSketch, type EditTool } from '../state/sketchStore';
+import { SELECTION_TOKEN } from '../state/lookStore';
 import { themeColour } from './colours';
 import { Projection } from './Projection';
 import type { ValueEditor } from './ValueEditor';
@@ -279,7 +280,7 @@ export class SketchPad {
   private add(sketch: SketchFeature, isOpen: boolean): void {
     const group = new THREE.Group();
     group.applyMatrix4(planeMatrix(sketch.plane));
-    const colours = { marked: themeColour('--accent'), plain: themeColour('--text') };
+    const colours = { marked: themeColour(SELECTION_TOKEN), plain: themeColour('--text') };
     const { picked } = useSketch.getState();
     const isMarked = (id: string) =>
       isOpen && (picked.includes(id) || id === this.hovered?.point || id === this.hovered?.curve);

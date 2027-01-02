@@ -5,6 +5,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { sameEdge } from '../document/edges';
 import type { EdgeRef } from '../document/types';
 import type { BodyMesh } from '../geometry/evaluate';
+import { SELECTION_TOKEN } from '../state/lookStore';
 import type { BodyView } from './BodyViews';
 import { themeColour } from './colours';
 import type { Projection } from './Projection';
@@ -56,12 +57,12 @@ export class EdgePicker {
   }
 
   private paint(): void {
-    const accent = themeColour('--accent');
+    const marked = themeColour(SELECTION_TOKEN);
     const text = themeColour('--text');
     for (const line of this.lines) {
       const isPicked = this.picked.some((ref) => sameEdge(ref, line.ref));
       const { material } = line.object;
-      material.color.copy(isPicked || line === this.hovered ? accent : text);
+      material.color.copy(isPicked || line === this.hovered ? marked : text);
       material.linewidth = isPicked ? PICKED_PX : LINE_PX;
     }
   }

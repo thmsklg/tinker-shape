@@ -191,7 +191,7 @@ export const SHORTCUTS = {
       inSketch: true,
       run: ([x, y]: Direction) => view()?.pan(x * PAN, y * PAN),
     },
-    straight: { keys: ['N'], label: 'Look straight at the sketch or plane, then from behind', advanced: true, inSketch: true, run: () => view()?.lookStraight() },
+    straight: { keys: ['N'], label: 'Look straight at the sketch, face or plane, then from behind', advanced: true, inSketch: true, run: () => view()?.lookStraight() },
     planes: { keys: ['P'], label: 'Show or hide the planes', advanced: true, inSketch: true, run: togglePlanes },
     hide: { keys: ['Y'], label: 'Hide the selected parts', advanced: true, run: hideSelection },
     sketches: { keys: ['Shift+H'], label: 'Show or hide the sketches', advanced: true, run: toggleSketches },
