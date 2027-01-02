@@ -1,14 +1,18 @@
-// Starts the built Knubbel.exe without a visible window, makes a design, and checks that the app ends when it is closed.
+// Starts the built Knubbel.exe without a visible window, makes a design, and checks that the app ends when its window
+// is closed, also if the browser does not.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 
+const EXE = 'dist-windows/Knubbel.exe';
 const PORT = 9333;
 const DATA_DIR = resolve('node_modules/.cache/windows-data');
 const PATIENCE_MS = 60_000;
+/** Longer than the app waits for a page to come back, and looks for a window. */
+const RELOAD_MS = 6000;
 
 /** Tries again until it works, for what takes a moment. */
 async function eventually(attempt) {
@@ -23,7 +27,7 @@ async function eventually(attempt) {
 }
 
 await rm(DATA_DIR, { recursive: true, force: true });
-const app = spawn('dist-windows/Knubbel.exe', {
+const app = spawn(EXE, {
   env: {
     ...process.env,
     DATA_DIR,
@@ -56,10 +60,19 @@ try {
   assert.equal(saved.features.length, 1);
   assert.match(await readFile(join(DATA_DIR, 'licences.txt'), 'utf8'), /Node\.js/);
 
-  const session = await browser.newBrowserCDPSession();
-  await session.send('Browser.close').catch(() => {}); // It may be gone before it can answer.
+  // Loading the page again is not closing it.
+  await page.reload();
+  await page.getByLabel('Design name').waitFor();
+  await new Promise((next) => setTimeout(next, RELOAD_MS));
+  assert.equal(app.exitCode, null);
+
+  // Without a window, this browser would go on for ever.
+  await page.close();
   const late = new Promise((_, reject) => setTimeout(() => reject(new Error('The app is still running')), PATIENCE_MS).unref());
   assert.deepEqual(await Promise.race([ended, late]), [0, null]);
+  // Free to be moved, or replaced by a newer version.
+  await rename(EXE, `${EXE}.moved`);
+  await rename(`${EXE}.moved`, EXE);
   console.log('Knubbel.exe works');
 } catch (error) {
   spawn('taskkill', ['/pid', String(app.pid), '/t', '/f'], { windowsHide: true });
