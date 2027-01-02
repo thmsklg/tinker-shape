@@ -33,6 +33,7 @@ has. All of it is in `src/app.css`, with a `ts-` prefix.
 | Login | `components/LoginScreen.tsx` | Only on a server with a password. A screen of its own over everything, with the kit's card, field and button. If a login runs out, the open design stays as it is behind it. |
 | User menu | `components/UserMenu.tsx` | At the end of the top bar, only on a server with a password. Holds Log out. |
 | View cube | `editor/ViewCube.ts` | Turns with the camera. A click on a side looks from there. |
+| View menu | `components/ViewMenu.tsx`, `editor/appearance.ts` | The button with a small cube and an arrow, below the view cube, in Basic and Advanced. Isometric, perspective, and how shapes are drawn: shaded with or without edges, x-ray, only lines. The choice is kept with the look, never in a design, and exports and previews ignore it. In x-ray and lines, the lines are in the text colour. |
 | Shape colours | `components/Inspector.tsx` | Colours of the user's own shapes, so not tokens. |
 
 The 3D view has no background of its own: the panel behind it shows through, so it follows every theme and style. Grid and lines

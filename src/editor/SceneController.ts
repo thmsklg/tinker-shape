@@ -208,7 +208,10 @@ export class SceneController implements ViewControls {
       onThemeChange(() => this.sync()),
       useDocument.subscribe(() => this.sync()),
       useEditor.subscribe(() => this.sync()),
-      useLook.subscribe(() => this.sync()),
+      useLook.subscribe(() => {
+        this.chooseCamera();
+        this.sync();
+      }),
       useSketch.subscribe(() => {
         this.syncSketches();
         this.syncEdges();
@@ -216,17 +219,19 @@ export class SceneController implements ViewControls {
     );
 
     this.setView('home');
+    this.chooseCamera();
     this.sync();
     this.renderer.setAnimationLoop(() => {
       this.liftGizmo();
-      this.planes.turnTo(this.camera);
-      this.renderer.render(this.scene, this.camera);
+      this.projection.follow(this.orbit.target);
+      this.planes.turnTo(this.projection);
+      this.renderer.render(this.scene, this.projection.camera);
       this.ruler.place();
       this.sketches.place();
       this.sizes.place();
       this.rings.place();
       this.placeAxisButtons();
-      this.cube.turn(this.camera);
+      this.cube.turn(this.projection.camera);
     });
   }
 
@@ -257,6 +262,12 @@ export class SceneController implements ViewControls {
     this.renderer.setSize(clientWidth, clientHeight);
     this.camera.aspect = clientWidth / Math.max(clientHeight, 1);
     this.camera.updateProjectionMatrix();
+  }
+
+  private chooseCamera(): void {
+    this.projection.setPerspective(useLook.getState().perspective);
+    this.projection.follow(this.orbit.target);
+    this.gizmo.camera = this.projection.camera;
   }
 
   setView(view: ViewName): void {
@@ -576,7 +587,7 @@ export class SceneController implements ViewControls {
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         -((event.clientY - rect.top) / rect.height) * 2 + 1,
       ),
-      this.camera,
+      this.projection.camera,
     );
     return this.raycaster;
   }

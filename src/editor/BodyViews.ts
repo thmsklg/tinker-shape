@@ -6,20 +6,22 @@ import { getMesh } from '../geometry/client';
 import type { BodyMesh, Problem } from '../geometry/evaluate';
 import { useEditor } from '../state/editorStore';
 import { isPartHidden } from '../app/showing';
-import { createGeometry, createMaterial, styleMaterial } from './appearance';
+import { useLook } from '../state/lookStore';
+import { createGeometry, createMaterial, createOutline, fitOutline, styleLines, styleMaterial } from './appearance';
 import { touches, type Area } from './area';
-import { themeColour } from './colours';
 import type { Projection } from './Projection';
 
 /** Rebuilding that takes longer than this is mentioned in the status bar (ms). */
 const SLOW_MS = 600;
 const SLOW_MESSAGE = 'Rebuilding the shape…';
-const EDGE_OPACITY = 0.35;
+/** Surfaces that are not painted come first, so that they cover the outlines behind them. */
+const COVERS_FIRST = -1;
 
 export interface BodyView {
   id: string;
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   edges: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  outline: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** Its size in the design, known before its shape has arrived. */
   size: Vec3;
   /** The geometry on show, once it has arrived. */
@@ -51,18 +53,17 @@ export class BodyViews {
     for (const id of [...this.views.keys()]) if (!present.has(id)) this.remove(id);
 
     const selected = new Set(selection.map((id) => rootOf(doc, id)));
-    const colours = { selected: themeColour('--accent'), plain: new THREE.Color('black') };
+    const { shading } = useLook.getState();
     for (const body of bodies) {
       const view = this.views.get(body.id) ?? this.add(body.id);
-      const { mesh, edges } = view;
+      const { mesh, edges, outline } = view;
       view.size = body.size;
       mesh.visible = !isPartHidden(body.id);
       mesh.position.set(...body.position);
       mesh.quaternion.copy(toQuaternion(body.rotation));
-      styleMaterial(mesh.material, body);
-      const isSelected = selected.has(body.id);
-      edges.material.color.copy(isSelected ? colours.selected : colours.plain);
-      edges.material.opacity = isSelected ? 1 : EDGE_OPACITY;
+      styleMaterial(mesh.material, body, shading);
+      styleLines(edges.material, outline.material, body, shading, selected.has(body.id));
+      mesh.renderOrder = shading === 'lines' ? COVERS_FIRST : 0;
 
       const recipe = recipeFor(doc, body.id);
       view.wanted = recipeKey(recipe);
@@ -108,6 +109,7 @@ export class BodyViews {
     view.edges.geometry.dispose();
     view.mesh.geometry = surface;
     view.edges.geometry = edges;
+    view.outline.geometry = surface;
     view.mesh.scale.set(1, 1, 1);
     view.data = data;
     view.shown = key;
@@ -131,9 +133,11 @@ export class BodyViews {
       new THREE.BufferGeometry(),
       new THREE.LineBasicMaterial({ transparent: true }),
     );
-    mesh.add(edges);
+    const outline = new THREE.Mesh(mesh.geometry, createOutline());
+    outline.onBeforeRender = fitOutline;
+    mesh.add(edges, outline);
     this.object.add(mesh);
-    const view: BodyView = { id, mesh, edges, size: [0, 0, 0], wanted: '', shown: '', problems: [] };
+    const view: BodyView = { id, mesh, edges, outline, size: [0, 0, 0], wanted: '', shown: '', problems: [] };
     this.views.set(id, view);
     return view;
   }
@@ -142,7 +146,7 @@ export class BodyViews {
     const view = this.views.get(id);
     if (!view) return;
     this.object.remove(view.mesh);
-    for (const part of [view.mesh, view.edges]) {
+    for (const part of [view.mesh, view.edges, view.outline]) {
       part.geometry.dispose();
       part.material.dispose();
     }
